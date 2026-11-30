@@ -1,40 +1,87 @@
 # HarnessTransfer
 
-A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugin that turns **agent CLIs** — Codex, Claude Code, and future ones — into a standard DSH LLM provider, with a thin **DSH version-adaptation middle layer** so backend code never has to care about the installed DSH.
+> 把本地智能体 CLI（Codex、Claude Code，以及未来的其他 CLI）接成 **DeepSeek Harness（DSH）** 的标准模型 provider。
+> 会话、历史、模型选择器、工具卡、停止/插队全部沿用 DSH 原生体验；CLI 只负责“跑模型”。
+
+<p>
+<img alt="license" src="https://img.shields.io/badge/license-MIT-blue">
+<img alt="dsh" src="https://img.shields.io/badge/DSH-plugin-6f42c1">
+</p>
+
+**English summary** — HarnessTransfer is a DSH plugin that exposes local agent CLIs (Codex, Claude Code) as a normal DSH LLM provider. It has three layers: a thin entry, a DSH version-adaptation middle layer, and pluggable backends. Sessions, tool cards, reasoning, stop and interject stay native to DSH; switching backends is one config field.
+
+---
+
+## 目录
+
+- [为什么需要它](#为什么需要它)
+- [三层架构](#三层架构)
+- [功能一览](#功能一览)
+- [安装](#安装)
+- [配置](#配置)
+- [后端](#后端)
+- [DSH 版本适配层](#dsh-版本适配层)
+- [工具事件映射](#工具事件映射)
+- [字段级兼容](#字段级兼容)
+- [设置界面](#设置界面)
+- [新增一个后端](#新增一个后端)
+- [已知限制](#已知限制)
+- [许可证](#许可证)
+
+## 为什么需要它
+
+DSH 本身支持任意 LLM provider；而 Codex / Claude Code 这类智能体 CLI 自带沙箱、工具执行、会话线程和审批策略。直接把它们当“子智能体”用，会得到另一个 UI、另一套历史、另一套工具卡。
+
+HarnessTransfer 把 CLI 放在 **LLM 传输层**：DSH 仍然拥有会话与渲染，CLI 只负责推理与工具执行，执行结果再翻译回 DSH 的工具卡。这样：
+
+- 用 DSH 的界面、历史、模型选择器、停止/插队；
+- 用 Codex / Claude Code 的模型、沙箱和工具能力；
+- 换后端只是配置项，不牵动 DSH。
+
+## 三层架构
 
 ```
 DSH host
-└─ index.mjs               entry: config/settings → pick backend → register provider, tools, routes
-   └─ lib/dsh-adapter.mjs  DSH adaptation layer: version detection, capability table, chunk sanitizing
-      └─ lib/backends/     codex / claude-code / your backend
+└─ index.mjs               入口层：读配置/设置 → 选后端 → 注册 provider、影子工具、接口
+   └─ lib/dsh-adapter.mjs  DSH 适配中间层：版本探测、能力表、模型元数据归一、流式块消毒/降级
+      └─ lib/backends/     后端层：codex / claude-code / 你的后端，只产出事件
 ```
 
-> Package id stays `dsh-codex-llm` (the DSH bundle entry), while the project/repo is named **HarnessTransfer**.
-
-## Features
-
-- **Standard DSH sessions** — normal DSH chat, history, model picker and tools; the LLM seam is backed by a local agent CLI.
-- **Pluggable backends** — switch with one config field: `backend: codex | claude-code`.
-- **DSH version adaptation** — detects the installed DSH version and degrades safely on unknown/older releases (reasoning → text, unknown block types → text, unknown finish reasons → stop).
-- **Tool translation** — Codex tool executions are rendered as first-class DSH tool cards:
-  - `commandExecution` → `codex_shell`
-  - `fileChange` → `codex_apply_patch`
-  - `webSearch` → `codex_web_search`
-  - `mcpToolCall` / `dynamicToolCall` / agent tools → `codex_tool`
-  - `plan` → `codex_plan`
-  - `imageView` / `imageGeneration` → `codex_image`
-  - reasoning deltas → DSH reasoning blocks
-- **Field-level compatibility** — every event is normalized through aliases (`command`/`cmd`, `query`/`q`, `tool`/`name`, snake_case item types, …), so minor protocol shifts between CLI releases degrade instead of throwing.
-- **Stop / interject** — stop interrupts the in-flight agent turn (`turn/interrupt` with both ids); queued/interjected user messages resume the same turn instead of being dropped.
-- **Settings UI** — model enable/disable list, extra model ids, sandbox/approval policy, binary paths, and a live compatibility table.
-
-| Model settings | Compatibility table |
+| 文件 | 职责 |
 |---|---|
-| ![models](docs/settings-models.png) | ![compat](docs/settings-compat.png) |
+| `index.mjs` | 薄入口：Config、设置存储、后端选择、注册与路由（不含任何 CLI 协议细节） |
+| `lib/dsh-adapter.mjs` | **DSH 版本适配层**：`detectDshVersion`、`dshCapabilities`、`normalizeModelInfo`、chunk sanitize |
+| `lib/framework.mjs` | 后端契约 `defineBackend` 与与 DSH 无关的通用工具 |
+| `lib/backends/codex.mjs` | Codex 后端：app-server 协议、线程、流式切分、工具映射、字段归一 |
+| `lib/backends/claude-code.mjs` | Claude Code 后端：`claude -p --output-format stream-json` |
 
-## Install
+一次回合的数据流：
 
-Link the plugin into a DSH profile (`~/.dsh/profiles/web/package.json`):
+```
+DSH step
+  → dsh-adapter 选择后端
+  → backend 启动/续跑 CLI 回合，产出事件（文本、推理、已执行工具、结束）
+  → dsh-adapter 按当前 DSH 能力消毒/降级
+  → DSH 渲染文本块、推理块、工具卡
+  → 影子工具按 callId 回放 CLI 已执行的结果（不重复执行）
+  → 工具结果回到 DSH → 继续下一 step
+```
+
+## 功能一览
+
+- **标准 DSH 会话**：普通对话、历史、模型选择器、工具卡。
+- **可插拔后端**：`backend: codex | claude-code`，切换只需改一个字段。
+- **DSH 版本适配**：探测当前 DSH 版本；未知/旧版本自动降级（推理→文本、未知块→文本、未知结束原因→stop）。
+- **工具翻译**：Codex 的命令、文件改动、联网搜索、MCP/动态工具、计划、图片查看/生成都会变成 DSH 工具卡（见[映射表](#工具事件映射)）。
+- **字段级兼容**：`command`/`cmd`、`query`/`q`、`tool`/`name`、snake_case 类型名等别名统一归一，缺字段不抛错。
+- **停止**：`turn/interrupt` 同时带 `threadId` + `turnId`，真正中断 CLI 回合。
+- **插队**：DSH 的插队消息在下一个 step 进入；适配器会中断旧的 CLI 回合并用新提示开启新回合，不会丢消息。
+- **思考等级**：模型元数据带 `supportedReasoningEfforts`，输入框可直接选 low/medium/high/xhigh 等档位，`turn/start` 透传 `effort`。
+- **辅助请求隔离**：会话标题生成等带 `purpose` 的请求走独立 ephemeral 线程，不会抢占主回合。
+
+## 安装
+
+以本地链接方式装进一个 DSH profile（示例：`~/.dsh/profiles/web/package.json`）：
 
 ```jsonc
 {
@@ -49,68 +96,144 @@ Link the plugin into a DSH profile (`~/.dsh/profiles/web/package.json`):
 }
 ```
 
-Then restart DSH (`systemctl restart dsh-web` for a systemd install) and refresh the Web UI.
+然后在 profile 目录执行依赖安装（`pnpm install`），重启 DSH，刷新 Web 页面。
 
-## Configure
+> 包名保持 `dsh-codex-llm`（DSH bundle 入口名），仓库名为 **HarnessTransfer**。
+
+## 配置
+
+插件条目 config：
 
 ```yaml
 - id: dsh-codex-llm
   config:
-    backend: codex        # codex | claude-code
-    models: ''            # comma-separated allow-list; empty = every model the backend reports
-    codexBin: ''          # codex binary; empty = DSH_CODEX_BIN → bundled → PATH
-    claudeBin: ''         # claude binary; empty = PATH
-    approvalPolicy: never # codex: never | on-request | untrusted
-    sandboxMode: workspace-write # codex: read-only | workspace-write | danger-full-access
+    backend: codex                # codex | claude-code
+    models: ''                    # 逗号分隔的可见模型；留空 = 后端目录全部
+    codexBin: ''                  # codex 路径；留空 = DSH_CODEX_BIN → 插件 bin → PATH
+    claudeBin: ''                 # claude 路径；留空 = PATH
+    approvalPolicy: never         # codex：never | on-request | untrusted
+    sandboxMode: workspace-write  # codex：read-only | workspace-write | danger-full-access
 ```
 
-Settings written from the UI are stored in `~/.dsh/storages/codex-llm-settings.json` and take precedence over the profile config. Switching `backend` takes effect after the plugin restarts (`restartRequired: true` is reported).
+| 设置 | 说明 |
+|---|---|
+| `backend` | 选择后端；切换后需重启插件（接口返回 `restartRequired: true`） |
+| `models` | 只显示这些模型；留空显示后端报告的全部模型 |
+| `codexBin` / `claudeBin` | 钉住 CLI 版本时填绝对路径 |
+| `approvalPolicy` | Codex 审批策略；`on-request` 的请求目前由适配器自动拒绝 |
+| `sandboxMode` | Codex 沙箱范围 |
+
+**优先级**：`~/.dsh/storages/codex-llm-settings.json`（设置页写入）覆盖上面的条目 config。
+
+## 后端
 
 ### Codex
 
-Uses `codex app-server --stdio`: `thread/start`, `turn/start` (with `effort`), notifications for agent messages, reasoning, commands, file changes, web search, MCP/dynamic tools, plans and images; `turn/interrupt` for stop.
+- 通过 `codex app-server --stdio` 握手，`thread/start`（cwd 取会话工作区）、`turn/start`（可带 `effort`）；
+- 监听 `item/*` 与 `turn/*` 通知，把消息、推理、命令、文件改动、搜索、MCP 工具、计划、图片翻译成 DSH 块；
+- 工具执行由 Codex 在自己的沙箱内完成，DSH 只渲染工具卡（按 `callId` 回放捕获结果）；
+- `turn/interrupt` 需要 `threadId` + `turnId`，适配器从 `turn/start` 响应和 `turn/started` 通知里捕获。
 
 ### Claude Code
 
-Runs `claude -p <prompt> --output-format stream-json --verbose` per turn, resumes with `--resume <session_id>`, maps `assistant`/`tool_use`/`tool_result` events into DSH chunks, and renders tools through the generic `cli_tool` card.
+- 每个回合运行 `claude -p <prompt> --output-format stream-json --verbose`；
+- 从 `system/init` 捕获 `session_id`，下一回合用 `--resume` 续接；
+- `assistant` 的文本/工具调用、`user` 的 `tool_result` 翻译为 DSH 文本块与 `cli_tool` 工具卡；
+- 停止时向子进程发 `SIGTERM`。
 
-## Add a backend
+## DSH 版本适配层
 
-1. Create `lib/backends/<name>.mjs` exporting an object:
+`lib/dsh-adapter.mjs` 只做“让后端产出适配当前 DSH”：
+
+1. **版本探测**：读取已安装 DSH 的 `package.json`（多路径兜底）；读不到按未知版本处理；
+2. **能力表**：`reasoning`、`blockTypes`、`finishKinds`、`modelMetadata.context`；
+3. **降级**：推理块→文本块、未知块类型→`text`、未知结束原因→`stop`、未知版本不转发 `usage`；
+4. **模型元数据归一**：补齐 `provider`/`id`/`name`，按能力决定是否附 `reasoning`/`context`；
+5. **收尾保护**：流结束时自动补齐未闭合的 `block-end`。
+
+接口 `GET /api/codex-llm/compat` 返回：
+
+```json
+{ "backend": "codex", "pending": false,
+  "dsh": { "version": "0.2.2-rc.5", "capabilities": { "reasoning": true, "context": true } },
+  "table": [{ "area": "命令执行", "supported": ["command", "cmd"], "unsupported": ["argv"] }] }
+```
+
+## 工具事件映射
+
+| Codex item / 通知 | DSH 呈现 |
+|---|---|
+| `agentMessage` / `item/agentMessage/delta` | 文本块 |
+| `item/reasoning/*TextDelta` | 推理块 |
+| `commandExecution` | `codex_shell` 工具卡（命令、cwd、输出、退出码） |
+| `fileChange` | `codex_apply_patch` 工具卡（diff） |
+| `webSearch` | `codex_web_search` 工具卡（查询、结果） |
+| `mcpToolCall` / `dynamicToolCall` / `collabAgentToolCall` / `subAgentActivity` | `codex_tool` 工具卡（工具名、server、参数、结果） |
+| `plan` / `turn/plan/updated` | `codex_plan` 工具卡 |
+| `imageView` / `imageGeneration` | `codex_image` 工具卡（路径/提示词/状态） |
+
+内部事件（`sleep`、review mode、compaction 等）不渲染。
+
+## 字段级兼容
+
+| 语义 | 接受的别名 |
+|---|---|
+| 命令 | `command`/`cmd`、`cwd`/`workdir`、`aggregatedOutput`/`output`/`stdout`、`exitCode`/`exit_code` |
+| 网页搜索 | `query`/`q`、`results`/`items`/`sources` |
+| 工具调用 | `tool`/`name`、`server`/`serverName`/`namespace`/`pluginId`、`arguments`/`args`/`input`、`result`/`output`/`content`/`contentItems`/`error`、`status`/`success` |
+| 计划 | `plan`/`steps`（`step`/`text`/`title`、`status`/`state`），或 `explanation`/`text`/`summary` |
+| 图片 | `path`/`savedPath`/`file`/`url`、`revisedPrompt`/`prompt` |
+| 推理 | 方法名含 `reasoning` 且含 `delta`；文本取 `delta`/`text`/`summaryText` |
+| item 类型 | camelCase ↔ snake_case 等价（`web_search`/`webSearch` 等） |
+
+设置页的「字段兼容」区块会列出每类的 `✓ 已兼容 / ✗ 尚未兼容`。
+
+## 设置界面
+
+在 **插件 → dsh-codex-llm** 里：
+
+| 模型设置 | 兼容性 |
+|---|---|
+| ![模型设置](docs/settings-models.png) | ![兼容性](docs/settings-compat.png) |
+
+- 勾选列表控制哪些模型出现在选择器里；
+- 「额外模型 id」可填目录外的模型（原样透传给 CLI）；
+- 审批策略 / 沙箱模式 / CLI 路径；
+- 保存后对下一次新建回合生效。
+
+## 新增一个后端
+
+1. 新建 `lib/backends/<name>.mjs`：
 
 ```js
-{
-  id, label,
-  listModels({ settings }) { /* → [{ id, name, description? }] */ },
-  async *stream(options, { ctx, settings }) { /* → DSH StreamChunk-shaped events */ },
-  interrupt?(sessionId),
-  compat?() { /* → [{ area, supported, unsupported }] */ },
+export const myBackend = {
+  id: 'my-cli',
+  label: 'My CLI',
+  listModels({ settings }) { return [{ id: 'my-model', name: 'My Model' }] },
+  async *stream(options, { ctx, settings }) {
+    yield { type: 'block-start', index: 0, blockType: 'text' }
+    yield { type: 'text-delta', index: 0, text: 'hello' }
+    yield { type: 'block-end', index: 0, block: { type: 'text', text: 'hello' } }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  },
+  interrupt(sessionId) {},
+  compat() { return [{ area: '事件', supported: ['text'], unsupported: [] }] },
 }
 ```
 
-2. Register it in `index.mjs` (one branch in the backend selection).
-3. Set `backend: <name>` in config.
+2. 在 `index.mjs` 的后端选择分支里注册；
+3. 配置 `backend: my-cli`。
 
-Backends emit DSH-shaped chunks; the middle layer sanitizes them for the installed DSH version. No DSH internals are imported by backends.
+后端只产出 DSH 形状的事件；版本差异由中间层兜底，后端不 import DSH 内部模块。
 
-## DSH compatibility
+## 已知限制
 
-`lib/dsh-adapter.mjs` reads the installed DSH version, builds a capability table (`reasoning`, `blockTypes`, `finishKinds`, `modelMetadata.context`) and:
+- **工具映射**覆盖上表列出的 Codex item；其他内部事件不渲染。
+- **Claude Code** 尚不在工具边界切 step，也拿不到 CLI 的模型目录（使用内置默认列表）。
+- **后端切换**需要重启插件。
+- 审批请求（`on-request`）目前由适配器自动拒绝，尚未映射成 DSH 审批卡。
+- 客户端 UI 文案暂未接入客户端 locale 服务。
 
-- downgrades reasoning blocks to text when the target DSH does not support them;
-- downgrades unknown block types to `text` and unknown finish reasons to `stop`;
-- drops `usage` chunks for unknown versions;
-- normalizes model metadata (`provider` / `id` / `name`, optional `reasoning` / `context`);
-- closes any block left open when a backend stream ends.
+## 许可证
 
-`GET /api/codex-llm/compat` returns `{ backend, pending, dsh: { version, capabilities }, table }`.
-
-## Known limitations
-
-- Tool *mapping* covers the Codex item types listed above; other internal items (sleep, review mode, compaction) are intentionally not rendered.
-- Claude Code support is newer: it does not split steps at tool boundaries yet and has no model catalog from the CLI (static default list).
-- Backend switching requires a plugin restart.
-
-## License
-
-MIT
+[MIT](LICENSE)
