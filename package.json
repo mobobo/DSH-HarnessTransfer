@@ -1,0 +1,50 @@
+{
+  "name": "dsh-codex-llm",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.mjs",
+    "client.js",
+    "cordis.patch.yml",
+    "lib"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-client-ui-session"
+      ],
+      "external": [
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  },
+  "description": "DSH plugin: pluggable agent-CLI provider (Codex, Claude Code, ...) with a DSH version-adaptation middle layer.",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "codex",
+    "claude-code",
+    "llm",
+    "provider"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mobobo/DSH-HarnessTransmitter.git"
+  },
+  "homepage": "https://github.com/mobobo/DSH-HarnessTransmitter#readme",
+  "bugs": {
+    "url": "https://github.com/mobobo/DSH-HarnessTransmitter/issues"
+  }
+}

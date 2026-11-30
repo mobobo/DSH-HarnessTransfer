@@ -1,0 +1,11 @@
+# dsh-codex-llm: registers one agent-CLI provider (codex | claude-code).
+- insert:
+    - id: dsh-codex-llm
+      name: dsh-codex-llm
+      config:
+        backend: codex
+        models: ''
+        codexBin: ''
+        approvalPolicy: never
+        sandboxMode: workspace-write
+        claudeBin: ''
