@@ -1,4 +1,4 @@
-# HarnessTransfer
+# DSH-HarnessTransfer
 
 > 把本地智能体 CLI（Codex、Claude Code，以及未来的其他 CLI）接成 **DeepSeek Harness（DSH）** 的标准模型 provider。
 > 会话、历史、模型选择器、工具卡、停止/插队全部沿用 DSH 原生体验；CLI 只负责“跑模型”。
@@ -8,7 +8,7 @@
 <img alt="dsh" src="https://img.shields.io/badge/DSH-plugin-6f42c1">
 </p>
 
-**English summary** — HarnessTransfer is a DSH plugin that exposes local agent CLIs (Codex, Claude Code) as a normal DSH LLM provider. It has three layers: a thin entry, a DSH version-adaptation middle layer, and pluggable backends. Sessions, tool cards, reasoning, stop and interject stay native to DSH; switching backends is one config field.
+**English summary** — DSH-HarnessTransfer is a DSH plugin that exposes local agent CLIs (Codex, Claude Code) as a normal DSH LLM provider. It has three layers: a thin entry, a DSH version-adaptation middle layer, and pluggable backends. Sessions, tool cards, reasoning, stop and interject stay native to DSH; switching backends is one config field.
 
 ---
 
@@ -32,7 +32,7 @@
 
 DSH 本身支持任意 LLM provider；而 Codex / Claude Code 这类智能体 CLI 自带沙箱、工具执行、会话线程和审批策略。直接把它们当“子智能体”用，会得到另一个 UI、另一套历史、另一套工具卡。
 
-HarnessTransfer 把 CLI 放在 **LLM 传输层**：DSH 仍然拥有会话与渲染，CLI 只负责推理与工具执行，执行结果再翻译回 DSH 的工具卡。这样：
+DSH-HarnessTransfer 把 CLI 放在 **LLM 传输层**：DSH 仍然拥有会话与渲染，CLI 只负责推理与工具执行，执行结果再翻译回 DSH 的工具卡。这样：
 
 - 用 DSH 的界面、历史、模型选择器、停止/插队；
 - 用 Codex / Claude Code 的模型、沙箱和工具能力；
@@ -86,7 +86,7 @@ DSH step
 ```jsonc
 {
   "dependencies": {
-    "dsh-codex-llm": "link:/path/to/HarnessTransfer"
+    "dsh-codex-llm": "link:/path/to/DSH-HarnessTransfer"
   },
   "dsh": {
     "profile": {
@@ -98,7 +98,7 @@ DSH step
 
 然后在 profile 目录执行依赖安装（`pnpm install`），重启 DSH，刷新 Web 页面。
 
-> 包名保持 `dsh-codex-llm`（DSH bundle 入口名），仓库名为 **HarnessTransfer**。
+> 包名保持 `dsh-codex-llm`（DSH bundle 入口名），仓库名为 **DSH-HarnessTransfer**。
 
 ## 配置
 
