@@ -4,6 +4,11 @@
  * DSH only ever sees one LLM adapter per configured provider. The concrete
  * agent CLI (codex, claude-code, or a future backend) lives behind the backend
  * contract in `lib/framework.mjs`; switching backends is a config change.
+ *
+ * The plugin may be mounted more than once (one row per backend), so every
+ * piece of mutable state below lives in the `apply()` closure: two instances
+ * share this module instance, and module-level "current settings" would make
+ * the two settings pages overwrite each other.
  */
 import z from '@deepseek-ai/schemastery'
 import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -28,74 +33,85 @@ export const Config = z.object({
   approvalPolicy: z.union(['never', 'on-request', 'untrusted']).default('never')
     .description('Codex 无人值守审批策略：never 从不询问；on-request 需要时请求（目前会自动拒绝）；untrusted 只信任沙箱内操作'),
   sandboxMode: z.union(['read-only', 'workspace-write', 'danger-full-access']).default('workspace-write')
-    .description('Codex 沙箱：read-only 只读；workspace-write 可写工作区；danger-full-access 全放开'),
+    .description('沙箱范围：Codex 为 sandbox；Claude Code 映射为 --permission-mode'),
   claudeBin: z.string().default('').description('claude 可执行文件路径；留空按 PATH 查找（claude-code 后端）'),
 })
 
 const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')
-const DEFAULT_SETTINGS = {
-  backend: 'codex',
-  models: '',
-  codexBin: '',
-  approvalPolicy: 'never',
-  sandboxMode: 'workspace-write',
-  claudeBin: '',
+const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin']
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-let currentSettings = { ...DEFAULT_SETTINGS }
-
-function readFileSettings() {
+/**
+ * Settings are stored per backend so two instances of this plugin (codex and
+ * claude-code) do not overwrite each other: `{ backends: { codex: {...},
+ * 'claude-code': {...} } }`. A legacy flat file is migrated on read.
+ */
+function readFileSettings(backendId) {
   try {
     const parsed = JSON.parse(readFileSync(SETTINGS_FILE, 'utf8'))
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    if (!isPlainObject(parsed)) return {}
+    if (isPlainObject(parsed.backends)) {
+      const slice = parsed.backends[backendId]
+      return isPlainObject(slice) ? slice : {}
+    }
+    const legacyBackend = typeof parsed.backend === 'string' ? parsed.backend : 'codex'
+    return legacyBackend === backendId ? parsed : {}
   } catch {
     return {}
   }
 }
 
-function writeFileSettings(patch) {
-  const next = { ...readFileSettings(), ...patch }
+function writeFileSettings(backendId, patch) {
+  let backends = {}
+  try {
+    const parsed = JSON.parse(readFileSync(SETTINGS_FILE, 'utf8'))
+    if (isPlainObject(parsed) && isPlainObject(parsed.backends)) backends = { ...parsed.backends }
+  } catch {
+    backends = {}
+  }
+  backends[backendId] = { ...(backends[backendId] ?? {}), ...patch }
   try {
     mkdirSync(dirname(SETTINGS_FILE), { recursive: true })
-    writeFileSync(SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
+    writeFileSync(SETTINGS_FILE, `${JSON.stringify({ backends }, null, 2)}\n`, { mode: 0o600 })
   } catch {
     /* persistence is best-effort */
   }
-  return next
+  return backends[backendId]
 }
 
-function recomputeSettings(config, file) {
-  currentSettings = {
-    backend: ['codex', 'claude-code'].includes(file.backend) ? file.backend : (typeof config?.backend === 'string' ? config.backend : 'codex'),
-    models: typeof file.models === 'string' ? file.models : (typeof config?.models === 'string' ? config.models : ''),
-    codexBin: typeof file.codexBin === 'string' ? file.codexBin : (typeof config?.codexBin === 'string' ? config.codexBin : ''),
+function resolveSettings(backendId, config, file) {
+  const fromConfig = (key, fallback) => (typeof config?.[key] === 'string' ? config[key] : fallback)
+  return {
+    backend: backendId,
+    models: typeof file.models === 'string' ? file.models : fromConfig('models', ''),
+    codexBin: typeof file.codexBin === 'string' ? file.codexBin : fromConfig('codexBin', ''),
     approvalPolicy: ['never', 'on-request', 'untrusted'].includes(file.approvalPolicy)
       ? file.approvalPolicy
-      : (typeof config?.approvalPolicy === 'string' ? config.approvalPolicy : 'never'),
+      : fromConfig('approvalPolicy', 'never'),
     sandboxMode: ['read-only', 'workspace-write', 'danger-full-access'].includes(file.sandboxMode)
       ? file.sandboxMode
-      : (typeof config?.sandboxMode === 'string' ? config.sandboxMode : 'workspace-write'),
-    claudeBin: typeof file.claudeBin === 'string' ? file.claudeBin : (typeof config?.claudeBin === 'string' ? config.claudeBin : ''),
+      : fromConfig('sandboxMode', 'workspace-write'),
+    claudeBin: typeof file.claudeBin === 'string' ? file.claudeBin : fromConfig('claudeBin', ''),
   }
-  return currentSettings
-}
-
-function modelAllowList() {
-  return currentSettings.models
-    .split(/[,\n]/)
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== '')
 }
 
 export function apply(ctx, config) {
-  const fileSettings = readFileSettings()
-  recomputeSettings(config, fileSettings)
-  trace(`apply() backend=${currentSettings.backend}`)
+  const backendId = config?.backend === 'claude-code' ? 'claude-code' : 'codex'
+  let currentSettings = resolveSettings(backendId, config, readFileSettings(backendId))
+  trace(`apply() backend=${backendId}`)
+
+  const modelAllowList = () => currentSettings.models
+    .split(/[,\n]/)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
 
   let backend
   let provider
   let tools
-  if (currentSettings.backend === 'claude-code') {
+  if (backendId === 'claude-code') {
     backend = claudeCodeBackend
     provider = 'claude-code'
     tools = makeClaudeTools()
@@ -120,9 +136,12 @@ export function apply(ctx, config) {
   }
   ctx.effect(() => () => backend.dispose?.(), 'dsh-codex-llm: backend lifecycle')
 
+  // Routes are namespaced by backend so two instances of this plugin can be
+  // mounted side by side (codex + claude-code) with separate settings pages.
+  const base = `/api/codex-llm/${backendId}`
   try {
     ctx.effect(() => ctx.connection.fetch.register({
-      path: '/api/codex-llm/settings',
+      path: `${base}/settings`,
       methods: ['GET', 'POST'],
       requestBody: 'buffered',
       fetch: async (request) => {
@@ -130,24 +149,33 @@ export function apply(ctx, config) {
           status,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         })
+        const providerInfo = typeof backend.providerSummary === 'function' ? backend.providerSummary() : null
         const restartRequired = currentSettings.backend !== backend.id
-        if (request.method === 'GET') return json({ ...currentSettings, activeBackend: backend.id, restartRequired, source: 'effective' })
+        if (request.method === 'GET') {
+          return json({ ...currentSettings, activeBackend: backend.id, restartRequired, provider: providerInfo, source: 'effective' })
+        }
         let body
         try { body = await request.json() } catch { return json({ error: 'invalid JSON body' }, 400) }
-        if (body === null || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'invalid body' }, 400)
+        if (!isPlainObject(body)) return json({ error: 'invalid body' }, 400)
         const patch = {}
-        for (const key of Object.keys(DEFAULT_SETTINGS)) {
+        for (const key of SETTINGS_KEYS) {
           if (typeof body[key] === 'string') patch[key] = body[key]
         }
-        recomputeSettings(config, writeFileSettings(patch))
+        currentSettings = resolveSettings(backendId, config, writeFileSettings(backendId, patch))
         backend.setSettings?.(currentSettings)
-        trace(`settings updated backend=${currentSettings.backend}`)
-        return json({ ...currentSettings, activeBackend: backend.id, restartRequired: currentSettings.backend !== backend.id, source: 'effective' })
+        trace(`settings updated backend=${backendId}`)
+        return json({
+          ...currentSettings,
+          activeBackend: backend.id,
+          restartRequired: currentSettings.backend !== backend.id,
+          provider: providerInfo,
+          source: 'effective',
+        })
       },
-    }), 'dsh-codex-llm: settings route')
+    }), `dsh-codex-llm: ${backendId} settings route`)
 
     ctx.effect(() => ctx.connection.fetch.register({
-      path: '/api/codex-llm/models',
+      path: `${base}/models`,
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: async () => {
@@ -163,22 +191,25 @@ export function apply(ctx, config) {
           })
         }
       },
-    }), 'dsh-codex-llm: model catalog route')
+    }), `dsh-codex-llm: ${backendId} model catalog route`)
 
     ctx.effect(() => ctx.connection.fetch.register({
-      path: '/api/codex-llm/compat',
+      path: `${base}/compat`,
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: async () => new Response(JSON.stringify({
         backend: backend.id,
         pending: currentSettings.backend !== backend.id,
-        dsh: { version: adapter.capabilities?.version ?? 'unknown', capabilities: { reasoning: adapter.capabilities?.reasoning, context: adapter.capabilities?.modelMetadata?.context } },
+        dsh: {
+          version: adapter.capabilities?.version ?? 'unknown',
+          capabilities: { reasoning: adapter.capabilities?.reasoning, context: adapter.capabilities?.modelMetadata?.context },
+        },
         table: typeof backend.compat === 'function' ? backend.compat() : [],
       }), {
         headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
       }),
-    }), 'dsh-codex-llm: compat table route')
-    trace('routes registered')
+    }), `dsh-codex-llm: ${backendId} compat table route`)
+    trace(`routes registered under ${base}`)
   } catch (error) {
     trace(`routes failed: ${error?.message ?? error}`)
   }

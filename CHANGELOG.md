@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.3 — 2026-11-30
+
+### Added
+
+- **Claude Code reaches feature parity with Codex.** The DSH reasoning effort is forwarded as `--effort`; `sandboxMode` + `approvalPolicy` map onto `--dangerously-skip-permissions` / `--permission-mode`; the model catalog is discovered from the endpoint Claude Code itself is configured against (`~/.claude/settings.json` `env`), so gateway models show up with their real names, context window and reasoning efforts.
+- **Codex discovery understands `http_headers`.** A provider that pins `Authorization = "Bearer …"` in `~/.codex/config.toml` (instead of `env_key`) now yields a provider catalog, and provider models carry their context window.
+- **One settings page per backend instance** (`Codex 后端` / `Claude Code 后端`). Routes are namespaced per backend (`/api/codex-llm/<backend>/settings|models|compat`) and each page shows the effective third-party provider (base URL + default model, read-only).
+
+### Changed
+
+- The settings file is stored per backend: `{ backends: { codex: {…}, 'claude-code': {…} } }`. A legacy flat file is still honoured for the backend it declared.
+
 ## 0.2.2 — 2026-11-30
 
 ### Fixed

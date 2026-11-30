@@ -1,7 +1,8 @@
 /**
  * dsh-codex-llm — browser half: a session-header badge showing which backend
- * drives the conversation. The switch itself is the model picker; this badge
- * only makes the current backend visible.
+ * drives the conversation, plus one settings page per backend instance. The
+ * switch itself is the model picker; these surfaces only make the backend and
+ * its settings visible.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-codex-llm',
@@ -76,42 +77,82 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    function CodexSettings() {
-      const EMPTY = { models: '', codexBin: '', approvalPolicy: 'never', sandboxMode: 'workspace-write' }
+    /** Per-backend settings page metadata: one page per mounted backend instance. */
+    const BACKEND_PAGES = {
+      codex: {
+        key: 'dsh-codex-llm:codex',
+        id: 'dsh-codex-llm-config-codex',
+        title: 'Codex 后端',
+        subtitle: '标准会话切到 codex 模型时使用；修改写入设置，对下一次新建的 Codex 线程生效。',
+        binKey: 'codexBin',
+        binLabel: 'codex 可执行文件',
+        binPlaceholder: '留空 = 自动（DSH_CODEX_BIN → 插件 codex-bin → PATH）',
+        binHint: '需要钉住某个 codex 版本时填绝对路径，升级不影响本插件。',
+        catalogHint: '勾选的模型会出现在会话的模型选择器里；全部勾选等价于「Codex 目录里的全部模型」。',
+        loading: '正在读取 Codex 模型目录…',
+        extraHint: '这里填的 id 会原样透传给 Codex；目录里没有也会出现在选择器里。',
+        permissionHint: 'never 表示从不询问；on-request 的请求目前由适配器自动拒绝。',
+        saved: '已保存，对下一次新建的 Codex 线程生效',
+        providerLabel: '第三方 provider（~/.codex/config.toml）',
+      },
+      'claude-code': {
+        key: 'dsh-codex-llm:claude-code',
+        id: 'dsh-codex-llm-config-claude',
+        title: 'Claude Code 后端',
+        subtitle: '标准会话切到 claude-code 模型时使用；权限由下面的沙箱与审批设置映射到 claude 的 --permission-mode。',
+        binKey: 'claudeBin',
+        binLabel: 'claude 可执行文件',
+        binPlaceholder: '留空 = 自动（PATH → npm 安装的 claude.exe）',
+        binHint: '需要钉住某个 Claude Code 版本时填绝对路径，升级不影响本插件。',
+        catalogHint: '勾选的模型会出现在会话的模型选择器里；全部勾选等价于「Claude Code 目录里的全部模型」。',
+        loading: '正在读取 Claude Code 模型目录…',
+        extraHint: '这里填的 id 会原样透传给 claude；目录里没有也会出现在选择器里。',
+        permissionHint: 'print 模式无人应答审批：全放开 + never 才会 --dangerously-skip-permissions，其余退化为 acceptEdits。',
+        saved: '已保存，对下一次新建的 Claude Code 回合生效',
+        providerLabel: '第三方 provider（~/.claude/settings.json）',
+      },
+    }
+
+    function BackendSettings({ backend }) {
+      const meta = BACKEND_PAGES[backend] ?? BACKEND_PAGES.codex
+      const EMPTY = { models: '', codexBin: '', claudeBin: '', approvalPolicy: 'never', sandboxMode: 'workspace-write' }
       const [values, setValues] = useState(EMPTY)
       const [saved, setSaved] = useState(null)
       const [catalog, setCatalog] = useState([])
       const [catalogError, setCatalogError] = useState('')
       const [compat, setCompat] = useState([])
+      const [providerInfo, setProviderInfo] = useState(null)
       const [status, setStatus] = useState('')
       const [busy, setBusy] = useState(false)
 
       useEffect(() => {
         let cancelled = false
-        fetch('/api/codex-llm/settings')
+        fetch(`/api/codex-llm/${backend}/settings`)
           .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
           .then((value) => {
             if (cancelled) return
             const next = {
               models: typeof value?.models === 'string' ? value.models : '',
               codexBin: typeof value?.codexBin === 'string' ? value.codexBin : '',
+              claudeBin: typeof value?.claudeBin === 'string' ? value.claudeBin : '',
               approvalPolicy: typeof value?.approvalPolicy === 'string' ? value.approvalPolicy : 'never',
               sandboxMode: typeof value?.sandboxMode === 'string' ? value.sandboxMode : 'workspace-write',
             }
             setValues(next)
             setSaved(next)
+            setProviderInfo(value?.provider ?? null)
           })
           .catch(() => { if (!cancelled) setStatus('读取设置失败') })
-        fetch('/api/codex-llm/models')
+        fetch(`/api/codex-llm/${backend}/models`)
           .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
           .then((value) => { if (!cancelled) setCatalog(Array.isArray(value?.models) ? value.models : []) })
           .catch((error) => { if (!cancelled) setCatalogError(String(error?.message ?? error)) })
-        fetch('/api/codex-llm/compat')
+        fetch(`/api/codex-llm/${backend}/compat`)
           .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
           .then((value) => { if (!cancelled) setCompat(Array.isArray(value?.table) ? value.table : []) })
           .catch(() => { /* compat display is best-effort */ })
         return () => { cancelled = true }
-      }, [])
+      }, [backend])
 
       const catalogIds = new Set(catalog.map((model) => model.id))
       const parts = values.models === '' ? catalog.map((model) => model.id) : values.models.split(',').map((id) => id.trim()).filter(Boolean)
@@ -139,14 +180,14 @@ window.__ModuleLoader__.load({
         setStatus('')
         try {
           const payload = { ...values }
-          const response = await fetch('/api/codex-llm/settings', {
+          const response = await fetch(`/api/codex-llm/${backend}/settings`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(payload),
           })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           setSaved(values)
-          setStatus('已保存，对下一次新建的 Codex 线程生效')
+          setStatus(meta.saved)
         } catch (error) {
           setStatus(`保存失败：${error?.message ?? error}`)
         } finally {
@@ -189,7 +230,7 @@ window.__ModuleLoader__.load({
       }
 
       const modelList = catalog.length === 0
-        ? h('div', { key: 'empty', style: hint }, catalogError !== '' ? `模型目录读取失败：${catalogError}` : '正在读取 Codex 模型目录…')
+        ? h('div', { key: 'empty', style: hint }, catalogError !== '' ? `模型目录读取失败：${catalogError}` : meta.loading)
         : h('div', { key: 'list', style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, catalog.map((model) => {
           const checked = selected.has(model.id)
           return h('label', { key: model.id, style: modelRow }, [
@@ -203,14 +244,23 @@ window.__ModuleLoader__.load({
         }))
 
       return h('div', { style: card }, [
-        h('div', { key: 'h', style: heading }, 'Codex 后端'),
-        h('div', { key: 's', style: subheading }, '标准会话切到 codex 模型时使用；修改写入设置，对下一次新建的 Codex 线程生效。'),
+        h('div', { key: 'h', style: heading }, meta.title),
+        h('div', { key: 's', style: subheading }, meta.subtitle),
+        providerInfo === null
+          ? null
+          : h('div', { key: 'provider', style: row }, [
+            h('label', { key: 'l', style: label }, meta.providerLabel),
+            h('div', { key: 'v', style: { ...hint, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '11px' } }, [
+              `${providerInfo.baseUrl ?? '未配置'}${providerInfo.model ? `  ·  默认模型 ${providerInfo.model}` : ''}${providerInfo.id ? `  ·  ${providerInfo.id}` : ''}`,
+            ]),
+            h('div', { key: 'h', style: hint }, '地址与凭据由 CLI 自己的配置文件提供，本页只读取不写入。'),
+          ]),
         h('div', { key: 'models', style: row }, [
           h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', gap: '10px' } }, [
             h('span', { key: 'l', style: { ...label, flex: 1 } }, '显示的模型'),
             h('button', { key: 'all', style: secondary, onClick: selectAll }, '全选'),
           ]),
-          h('div', { key: 'hint', style: hint }, '勾选的模型会出现在会话的模型选择器里；全部勾选等价于「Codex 目录里的全部模型」。'),
+          h('div', { key: 'hint', style: hint }, meta.catalogHint),
           modelList,
           h('div', { key: 'extra', style: { display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '6px' } }, [
             h('label', { key: 'l', style: label }, '额外模型 id（可选）'),
@@ -219,13 +269,13 @@ window.__ModuleLoader__.load({
               placeholder: '目录外的模型 id，逗号分隔，例如自建中转暴露的模型',
               onChange: (event) => setExtras(event.target.value),
             }),
-            h('div', { key: 'h', style: hint }, '这里填的 id 会原样透传给 Codex；目录里没有也会出现在选择器里。'),
+            h('div', { key: 'h', style: hint }, meta.extraHint),
           ]),
         ]),
         h('div', { key: 'bin', style: row }, [
-          h('label', { key: 'l', style: label }, 'codex 可执行文件'),
-          h('input', { key: 'i', style: control, value: values.codexBin, placeholder: '留空 = 自动（DSH_CODEX_BIN → 插件 codex-bin → PATH）', onChange: set('codexBin') }),
-          h('div', { key: 'h', style: hint }, '需要钉住某个 codex 版本时填绝对路径，升级不影响本插件。'),
+          h('label', { key: 'l', style: label }, meta.binLabel),
+          h('input', { key: 'i', style: control, value: values[meta.binKey] ?? '', placeholder: meta.binPlaceholder, onChange: set(meta.binKey) }),
+          h('div', { key: 'h', style: hint }, meta.binHint),
         ]),
         h('div', { key: 'approval', style: row }, [
           h('label', { key: 'l', style: label }, '审批策略'),
@@ -234,6 +284,7 @@ window.__ModuleLoader__.load({
             h('option', { key: 'b', value: 'on-request' }, 'on-request（需要时请求；当前自动拒绝）'),
             h('option', { key: 'c', value: 'untrusted' }, 'untrusted（只信任沙箱内操作）'),
           ]),
+          h('div', { key: 'h', style: hint }, meta.permissionHint),
         ]),
         h('div', { key: 'sandbox', style: row }, [
           h('label', { key: 'l', style: label }, '沙箱模式'),
@@ -248,7 +299,7 @@ window.__ModuleLoader__.load({
             h('span', { key: 'l', style: label }, '字段兼容（版本适配）'),
             h('span', { key: 'hint2', style: hint }, '✓ 已兼容  ✗ 尚未兼容'),
           ]),
-          h('div', { key: 'hint', style: hint }, 'Codex 不同版本的字段名可能不同；标 ✗ 的别名目前不会识别，遇到时按对应 ✓ 字段读取。'),
+          h('div', { key: 'hint', style: hint }, '不同版本的 CLI 字段名可能不同；标 ✗ 的别名目前不会识别，遇到时按对应 ✓ 字段读取。'),
           h('div', { key: 'table', style: { display: 'flex', flexDirection: 'column', gap: '8px' } }, compat.map((entry) => h('div', { key: entry.area, style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '8px 10px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', background: 'var(--dsw-alias-bg-layer-3)' } }, [
             h('div', { key: 'a', style: { ...label, fontSize: '12px' } }, entry.area),
             h('div', { key: 's', style: { display: 'flex', flexWrap: 'wrap', gap: '4px 8px' } }, (entry.supported ?? []).map((alias) => h('span', { key: `s-${alias}`, style: { ...hint, color: 'var(--dsw-alias-label-secondary)' } }, `✓ ${alias}`))),
@@ -266,12 +317,16 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'modelDirectories'],
       apply(ctx) {
-        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
-          name: 'plugins.bundle.config',
-          key: 'dsh-codex-llm',
-          id: 'dsh-codex-llm-config',
-          label: () => 'Codex 后端',
-        }, CodexSettings))
+        // One settings page per backend instance: each page talks to its own
+        // namespaced route namespace, so codex and claude-code never collide.
+        for (const [backend, page] of Object.entries(BACKEND_PAGES)) {
+          ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+            name: 'plugins.bundle.config',
+            key: page.key,
+            id: page.id,
+            label: () => page.title,
+          }, (props) => h(BackendSettings, { ...props, backend })))
+        }
         ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
           id: 'codex-backend-badge',

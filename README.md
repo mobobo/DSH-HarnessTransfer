@@ -154,7 +154,7 @@ DSH step
 4. **模型元数据归一**：补齐 `provider`/`id`/`name`，按能力决定是否附 `reasoning`/`context`；
 5. **收尾保护**：流结束时自动补齐未闭合的 `block-end`。
 
-接口 `GET /api/codex-llm/compat` 返回：
+接口 `GET /api/codex-llm/<backend>/compat`（`<backend>` = `codex` / `claude-code`）返回：
 
 ```json
 { "backend": "codex", "pending": false,
@@ -193,16 +193,18 @@ DSH step
 
 ## 设置界面
 
-在 **插件 → dsh-codex-llm** 里：
+同一个插件可以挂两个实例（`backend: codex` 与 `backend: claude-code`），每个实例在 **插件** 里拥有自己的一页：
+
+- **Codex 后端** / **Claude Code 后端** 两页并列，互不影响；
+- 每页顶部显示该后端的第三方 provider（地址与默认模型，来自 `~/.codex/config.toml` 或 `~/.claude/settings.json`，只读）；
+- 勾选列表控制哪些模型出现在选择器里，模型条目带上下文窗口与思考档位；
+- 「额外模型 id」可填目录外的模型（原样透传给 CLI）；
+- 审批策略 / 沙箱模式 / CLI 路径；Claude Code 的审批与沙箱会映射成 `--permission-mode`（见[后端](#claude-code)）；
+- 保存后对下一次新建回合生效；两页各自持久化（`~/.dsh/storages/codex-llm-settings.json` 的 `backends.<backend>`）。
 
 | 模型设置 | 兼容性 |
 |---|---|
 | ![模型设置](docs/settings-models.png) | ![兼容性](docs/settings-compat.png) |
-
-- 勾选列表控制哪些模型出现在选择器里；
-- 「额外模型 id」可填目录外的模型（原样透传给 CLI）；
-- 审批策略 / 沙箱模式 / CLI 路径；
-- 保存后对下一次新建回合生效。
 
 ## 新增一个后端
 
