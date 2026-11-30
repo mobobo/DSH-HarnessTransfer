@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Harness transfer",
+    "description": "Turns a local agent CLI (Codex, Claude Code) into a standard DSH model provider. Pick a model from the Codex or Claude Code group in the model picker; sessions, tool cards, reasoning and stop work as usual. Backends, binaries and the visible-model list live under Plugins → dsh-codex-llm. Requests go to the CLI's own configured provider; disabling the plugin removes those model groups and its tool cards."
+  }
+}
