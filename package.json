@@ -41,10 +41,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mobobo/DSH-HarnessTransmitter.git"
+    "url": "git+https://github.com/mobobo/HarnessTransfer.git"
   },
-  "homepage": "https://github.com/mobobo/DSH-HarnessTransmitter#readme",
+  "homepage": "https://github.com/mobobo/HarnessTransfer#readme",
   "bugs": {
-    "url": "https://github.com/mobobo/DSH-HarnessTransmitter/issues"
+    "url": "https://github.com/mobobo/HarnessTransfer/issues"
   }
 }

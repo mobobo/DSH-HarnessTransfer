@@ -1,4 +1,4 @@
-# DSH-HarnessTransmitter
+# HarnessTransfer
 
 A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugin that turns **agent CLIs** — Codex, Claude Code, and future ones — into a standard DSH LLM provider, with a thin **DSH version-adaptation middle layer** so backend code never has to care about the installed DSH.
 
@@ -9,7 +9,7 @@ DSH host
       └─ lib/backends/     codex / claude-code / your backend
 ```
 
-> Package id stays `dsh-codex-llm` (the DSH bundle entry), while the project/repo is named **DSH-HarnessTransmitter**.
+> Package id stays `dsh-codex-llm` (the DSH bundle entry), while the project/repo is named **HarnessTransfer**.
 
 ## Features
 
@@ -39,7 +39,7 @@ Link the plugin into a DSH profile (`~/.dsh/profiles/web/package.json`):
 ```jsonc
 {
   "dependencies": {
-    "dsh-codex-llm": "link:/path/to/DSH-HarnessTransmitter"
+    "dsh-codex-llm": "link:/path/to/HarnessTransfer"
   },
   "dsh": {
     "profile": {
