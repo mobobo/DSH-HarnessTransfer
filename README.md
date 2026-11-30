@@ -8,7 +8,7 @@
 <img alt="dsh" src="https://img.shields.io/badge/DSH-plugin-6f42c1">
 </p>
 
-**English summary** — DSH-HarnessTransfer is a DSH plugin that exposes local agent CLIs (Codex, Claude Code) as a normal DSH LLM provider. It has three layers: a thin entry, a DSH version-adaptation middle layer, and pluggable backends. Sessions, tool cards, reasoning, stop and interject stay native to DSH; switching backends is one config field.
+**Changelog:** [CHANGELOG.md](CHANGELOG.md) · **English summary** — DSH-HarnessTransfer is a DSH plugin that exposes local agent CLIs (Codex, Claude Code) as a normal DSH LLM provider. It has three layers: a thin entry, a DSH version-adaptation middle layer, and pluggable backends. Sessions, tool cards, reasoning, stop and interject stay native to DSH; switching backends is one config field.
 
 ---
 
