@@ -18,8 +18,15 @@ window.__ModuleLoader__.load({
       '.dcb-badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;',
       'padding:1px 7px;font-size:11px;line-height:17px;font-weight:500;',
       'color:#7c5cff;background:rgba(124,92,255,.12);border:1px solid rgba(124,92,255,.35)}',
-      '.dcb-dot{width:5px;height:5px;border-radius:50%;background:#7c5cff}',
+      '.dcb-badge-claude{color:#c1704e;background:rgba(193,112,78,.14);border-color:rgba(193,112,78,.42)}',
+      '.dcb-dot{width:5px;height:5px;border-radius:50%;background:currentColor}',
     ].join('')
+
+    /** Session-header badge per backend id; an unknown provider stays hidden. */
+    const BACKENDS = {
+      codex: { label: 'Codex', className: 'dcb-badge' },
+      'claude-code': { label: 'Claude Code', className: 'dcb-badge dcb-badge-claude' },
+    }
 
     function ensureStyle() {
       if (typeof document === 'undefined') return
@@ -57,17 +64,15 @@ window.__ModuleLoader__.load({
           if (typeof dispose === 'function') dispose()
         }
       }, [store])
-      if (selection === null || selection === undefined || selection.provider !== 'codex') return null
+      const provider = typeof selection?.provider === 'string' ? selection.provider : ''
+      const backend = BACKENDS[provider]
+      if (backend === undefined) return null
       return h('span', {
-        className: 'dcb-badge',
-        title: '本会话后端：Codex',
+        className: backend.className,
+        title: `本会话后端：${backend.label}`,
       }, [
         h('span', { key: 'dot', className: 'dcb-dot' }),
-        'Codex',
-      ])
-      return h('span', { className: 'dcb-badge', title: '本会话后端：Codex' }, [
-        h('span', { key: 'dot', className: 'dcb-dot' }),
-        'Codex',
+        backend.label,
       ])
     }
 

@@ -7,12 +7,13 @@
  */
 import z from '@deepseek-ai/schemastery'
 import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createDshAdapter, dshCapabilities } from './lib/dsh-adapter.mjs'
 import { claudeCodeBackend, makeClaudeTools } from './lib/backends/claude-code.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
+import { homeDir, traceFile } from './lib/platform.mjs'
 
-const TRACE = '/tmp/codex-llm-trace.log'
+const TRACE = traceFile()
 const trace = (line) => {
   try { appendFileSync(TRACE, `${new Date().toISOString()} pid=${process.pid} ${line}\n`) } catch { /* ignore */ }
 }
@@ -31,7 +32,7 @@ export const Config = z.object({
   claudeBin: z.string().default('').description('claude 可执行文件路径；留空按 PATH 查找（claude-code 后端）'),
 })
 
-const SETTINGS_FILE = join(process.env.HOME ?? '/tmp', '.dsh', 'storages', 'codex-llm-settings.json')
+const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')
 const DEFAULT_SETTINGS = {
   backend: 'codex',
   models: '',
@@ -55,7 +56,7 @@ function readFileSettings() {
 function writeFileSettings(patch) {
   const next = { ...readFileSettings(), ...patch }
   try {
-    mkdirSync(join(process.env.HOME ?? '/tmp', '.dsh', 'storages'), { recursive: true })
+    mkdirSync(dirname(SETTINGS_FILE), { recursive: true })
     writeFileSync(SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 })
   } catch {
     /* persistence is best-effort */

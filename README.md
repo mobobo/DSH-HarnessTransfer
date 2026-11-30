@@ -121,9 +121,11 @@ DSH step
 | `models` | 只显示这些模型；留空显示后端报告的全部模型 |
 | `codexBin` / `claudeBin` | 钉住 CLI 版本时填绝对路径 |
 | `approvalPolicy` | Codex 审批策略；`on-request` 的请求目前由适配器自动拒绝 |
-| `sandboxMode` | Codex 沙箱范围 |
+| `sandboxMode` | Codex 沙箱范围；Claude Code 侧映射为权限模式（见[后端](#claude-code)） |
 
 **优先级**：`~/.dsh/storages/codex-llm-settings.json`（设置页写入）覆盖上面的条目 config。
+
+**Windows 说明**：npm 安装的 CLI 是 `<name>.cmd` 垫片，`spawn()` 不能直接执行，插件会解析垫片取出真实的 `.exe`／`.js`（解析不了时退回 `cmd.exe /c`），所以 `codexBin` / `claudeBin` 留空也能自动找到。`HOME` 在 Windows 上未定义，插件统一用 `os.homedir()`（即 `USERPROFILE`）：设置文件落在 `%USERPROFILE%\.dsh\storages\codex-llm-settings.json`，trace 落在同目录的 `codex-llm-trace.log`（可用 `DSH_CODEX_LLM_TRACE` 覆盖）。
 
 ## 后端
 
@@ -136,9 +138,10 @@ DSH step
 
 ### Claude Code
 
-- 每个回合运行 `claude -p <prompt> --output-format stream-json --verbose`；
+- 每个回合运行 `claude -p <prompt> --output-format stream-json --verbose`，cwd 取会话工作区（与 Codex 一致），拿不到时回落到用户主目录；
 - 从 `system/init` 捕获 `session_id`，下一回合用 `--resume` 续接；
 - `assistant` 的文本/工具调用、`user` 的 `tool_result` 翻译为 DSH 文本块与 `cli_tool` 工具卡；
+- 权限跟随 `sandboxMode`：`danger-full-access` → `--dangerously-skip-permissions`，`workspace-write` → `--permission-mode acceptEdits`，`read-only` → `--permission-mode plan`。print 模式没有人能回答审批弹窗，不显式指定时 CLI 会把每次工具调用都记成「用户拒绝」，后端会退化成只能聊天；
 - 停止时向子进程发 `SIGTERM`。
 
 ## DSH 版本适配层
@@ -229,7 +232,7 @@ export const myBackend = {
 ## 已知限制
 
 - **工具映射**覆盖上表列出的 Codex item；其他内部事件不渲染。
-- **Claude Code** 尚不在工具边界切 step，也拿不到 CLI 的模型目录（使用内置默认列表）。
+- **Claude Code** 尚不在工具边界切 step，也拿不到 CLI 的模型目录（使用内置默认列表）；捕获不到结果时工具卡显示 `(no captured result for: …)`。
 - **后端切换**需要重启插件。
 - 审批请求（`on-request`）目前由适配器自动拒绝，尚未映射成 DSH 审批卡。
 - 客户端 UI 文案暂未接入客户端 locale 服务。

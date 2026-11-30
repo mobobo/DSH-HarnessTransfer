@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.2 — 2026-11-30
+
+### Fixed
+
+- **Windows: npm `.cmd` shims were unusable.** `spawn('codex')` failed with `ENOENT` and `spawn('claude.cmd')` with `EINVAL`, so every backend needed an absolute `.exe` path. `lib/platform.mjs` now resolves a shim to the program it forwards to (`.exe`, or `node <script>` for `.js`), with a `cmd.exe /c` fallback, and both backends use it.
+- **Windows: `HOME` is unset**, so `HOME ?? '/tmp'` quietly resolved to `<current drive>:\tmp`. The settings file, the codex `config.toml` lookup, the trace log and the Claude Code working directory all landed in a directory that usually did not exist. They now derive from `os.homedir()` / `USERPROFILE` (`lib/platform.mjs` `homeDir`, `traceFile`), and `DSH_INSTALL_DIR` is used for DSH version detection.
+- **Claude Code ran in the wrong directory.** Its turns always started in `HOME`/`\tmp`; they now use the DSH session workspace (`header.cwd`), the same source the codex backend uses.
+- **Claude Code could not use tools at all.** `claude -p` has nobody to answer a permission prompt, so every tool call was recorded as `user-rejected` and the provider degraded to chat-only. The backend now passes a permission mode derived from `sandboxMode`.
+
+### Changed
+
+- The session-header backend badge renders for every backend (`Codex`, `Claude Code`) instead of hiding unless the provider was exactly `codex`; each backend gets its own colour.
+
 ## 0.2.1 — 2026-11-30
 
 ### Fixed
