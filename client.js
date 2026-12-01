@@ -113,6 +113,14 @@ window.__ModuleLoader__.load({
       },
     }
 
+    /** Bundle-level card: one independent settings section per backend. */
+    function BackendsSettings(props) {
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } }, [
+        h(BackendSettings, { key: 'codex', ...props, backend: 'codex' }),
+        h(BackendSettings, { key: 'claude-code', ...props, backend: 'claude-code' }),
+      ])
+    }
+
     function BackendSettings({ backend }) {
       const meta = BACKEND_PAGES[backend] ?? BACKEND_PAGES.codex
       const EMPTY = { models: '', codexBin: '', claudeBin: '', approvalPolicy: 'never', sandboxMode: 'workspace-write' }
@@ -317,18 +325,16 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'modelDirectories'],
       apply(ctx) {
-        // One settings card per backend instance. The Plugins section renders
-        // `settings.plugin.item` (the slot every configurable plugin uses), so
-        // each card talks to its own namespaced route namespace.
-        for (const [backend, page] of Object.entries(BACKEND_PAGES)) {
-          ctx.slots.inject('settings.plugin.item', () => ctx.slots.register({
-            name: 'settings.plugin.item',
-            key: page.key,
-            id: page.id,
-            order: backend === 'codex' ? 160 : 161,
-            label: () => page.title,
-          }, (props) => h(BackendSettings, { ...props, backend })))
-        }
+        // The Plugins panel renders a bundle-level config card with
+        // `renderSlot('plugins.bundle.config', …)` filtered by the package name,
+        // so the card key must stay the bundle name (not a per-backend id).
+        // Both backends live in that one card as two independent sections.
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config',
+          key: 'dsh-codex-llm',
+          id: 'dsh-codex-llm-config',
+          label: () => '后端配置',
+        }, BackendsSettings))
         ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
           name: 'conversation.session.header.actions',
           id: 'codex-backend-badge',

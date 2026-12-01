@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5 — 2026-12-01
+
+### Fixed
+
+- **The settings card is visible again.** The Plugins panel renders a bundle-level card with `renderSlot('plugins.bundle.config', …)` filtered by the package name, so the card must register on that slot with the bundle name as its key. 0.2.3 changed the key to `dsh-codex-llm:codex` and 0.2.4 moved the card to `settings.plugin.item` (which this DSH build does not declare), so the card disappeared both times. It is back on `plugins.bundle.config` with key `dsh-codex-llm`, and both backends render as independent sections inside that one card, each with its own save.
+
 ## 0.2.4 — 2026-12-01
 
 ### Fixed
