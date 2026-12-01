@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.7 — 2026-12-01
+
+### Added
+
+- **Images now reach Codex.** DSH content blocks carry an opaque attachment reference; the codex backend resolves each one through the durable attachment service (`ctx.get('attachments').readImage`) and appends it to `turn/start` as an `image` input item (data URL), so the model actually sees attached images instead of being told none were provided. Provider models also advertise `inputModalities: ['text','image']`.
+- `inputModalities` is forwarded by the adapter alongside `description`/`reasoning`/`context`.
+
+### Changed
+
+- Claude Code remains text-only: its CLI exposes no image flag in print mode, so image blocks are dropped there (documented in the README).
+
 ## 0.2.6 — 2026-12-01
 
 ### Fixed

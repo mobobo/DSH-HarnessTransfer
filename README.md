@@ -134,6 +134,7 @@ DSH step
 - 通过 `codex app-server --stdio` 握手，`thread/start`（cwd 取会话工作区）、`turn/start`（可带 `effort`）；
 - 监听 `item/*` 与 `turn/*` 通知，把消息、推理、命令、文件改动、搜索、MCP 工具、计划、图片翻译成 DSH 块；
 - 工具执行由 Codex 在自己的沙箱内完成，DSH 只渲染工具卡（按 `callId` 回放捕获结果）；
+- 图片：消息里的 `image` 块通过附件服务（`ctx.get('attachments').readImage`）取字节，作为 `image` 输入项随 `turn/start` 一起发送（data URL）；
 - `turn/interrupt` 需要 `threadId` + `turnId`，适配器从 `turn/start` 响应和 `turn/started` 通知里捕获。
 
 ### Claude Code
@@ -141,6 +142,7 @@ DSH step
 - 每个回合运行 `claude -p <prompt> --output-format stream-json --verbose`，cwd 取会话工作区（与 Codex 一致），拿不到时回落到用户主目录；
 - 从 `system/init` 捕获 `session_id`，下一回合用 `--resume` 续接；
 - `assistant` 的文本/工具调用、`user` 的 `tool_result` 翻译为 DSH 文本块与 `cli_tool` 工具卡；
+- **不支持图片**：Claude Code 的 print 模式没有图片入参，图片块会被忽略（Codex 后端已支持）；
 - 权限跟随 `sandboxMode`：`danger-full-access` → `--dangerously-skip-permissions`，`workspace-write` → `--permission-mode acceptEdits`，`read-only` → `--permission-mode plan`。print 模式没有人能回答审批弹窗，不显式指定时 CLI 会把每次工具调用都记成「用户拒绝」，后端会退化成只能聊天；
 - 停止时向子进程发 `SIGTERM`。
 
