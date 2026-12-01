@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4 — 2026-12-01
+
+### Fixed
+
+- **The settings cards were never rendered.** They registered on the legacy `plugins.bundle.config` slot, while the Plugins section renders `settings.plugin.item` (the slot every configurable plugin uses). Both cards now register there and are reachable under **Settings → Plugins**.
+
+### Changed
+
+- The plugin detail page no longer falls back to the full README: `meta.detail` now points at a short `docs/DETAIL.md` / `docs/DETAIL.zh.md` that states where the model picker and the settings cards live and links to the GitHub repository. The description carries the usage summary instead.
+
 ## 0.2.3 — 2026-11-30
 
 ### Added

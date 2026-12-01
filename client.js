@@ -317,13 +317,15 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'modelDirectories'],
       apply(ctx) {
-        // One settings page per backend instance: each page talks to its own
-        // namespaced route namespace, so codex and claude-code never collide.
+        // One settings card per backend instance. The Plugins section renders
+        // `settings.plugin.item` (the slot every configurable plugin uses), so
+        // each card talks to its own namespaced route namespace.
         for (const [backend, page] of Object.entries(BACKEND_PAGES)) {
-          ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
-            name: 'plugins.bundle.config',
+          ctx.slots.inject('settings.plugin.item', () => ctx.slots.register({
+            name: 'settings.plugin.item',
             key: page.key,
             id: page.id,
+            order: backend === 'codex' ? 160 : 161,
             label: () => page.title,
           }, (props) => h(BackendSettings, { ...props, backend })))
         }
