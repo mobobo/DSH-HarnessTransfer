@@ -13,7 +13,7 @@
 import z from '@deepseek-ai/schemastery'
 import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { createDshAdapter, dshCapabilities } from './lib/dsh-adapter.mjs'
+import { createDshAdapter, detectDshVersion, dshCapabilities } from './lib/dsh-adapter.mjs'
 import { claudeCodeBackend, makeClaudeTools } from './lib/backends/claude-code.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
 import { homeDir, traceFile } from './lib/platform.mjs'
@@ -101,7 +101,7 @@ function resolveSettings(backendId, config, file) {
 export function apply(ctx, config) {
   const backendId = config?.backend === 'claude-code' ? 'claude-code' : 'codex'
   let currentSettings = resolveSettings(backendId, config, readFileSettings(backendId))
-  trace(`apply() backend=${backendId}`)
+  trace(`apply() backend=${backendId} dsh=${detectDshVersion() ?? 'unknown'}`)
 
   const modelAllowList = () => currentSettings.models
     .split(/[,\n]/)
@@ -127,6 +127,8 @@ export function apply(ctx, config) {
     const models = await baseListModels(providerId)
     const allow = modelAllowList()
     if (allow.length === 0) return models
+    const missing = allow.filter((id) => !models.some((entry) => entry.id === id))
+    if (missing.length > 0) trace(`model ids missing from catalog: ${missing.join(',')}`)
     return allow.map((id) => models.find((entry) => entry.id === id) ?? { provider: providerId ?? provider, id, name: id })
   }
 

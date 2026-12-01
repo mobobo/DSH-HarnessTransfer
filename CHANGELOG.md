@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.6 — 2026-12-01
+
+### Fixed
+
+- **`MODEL_SWITCH_COMPACTION_FAILED` when switching into a codex model.** DSH's compaction policy reads `context.contextWindow` from the resolved model info and refuses the switch when it is absent. The adapter only forwarded `context` when its version probe reported a DSH new enough, and the probe fails in a packaged app (`DSH_INSTALL_DIR` points inside `app.asar`, unreadable in some contexts), so the field was silently dropped. `context` is now forwarded unconditionally (it is additive metadata), and the version probe also walks up from `process.argv[1]` to find the installed `@deepseek-ai/dsh/package.json`.
+- Diagnostics: the trace log now records the detected DSH version and any allow-listed model ids that are missing from the backend catalog.
+
 ## 0.2.5 — 2026-12-01
 
 ### Fixed
