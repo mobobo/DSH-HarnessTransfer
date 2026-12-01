@@ -141,10 +141,13 @@ DSH step
 
 - 每个回合运行 `claude -p <prompt> --output-format stream-json --verbose`，cwd 取会话工作区（与 Codex 一致），拿不到时回落到用户主目录；
 - 从 `system/init` 捕获 `session_id`，下一回合用 `--resume` 续接；
-- `assistant` 的文本/工具调用、`user` 的 `tool_result` 翻译为 DSH 文本块与 `cli_tool` 工具卡；
+- `assistant` 的文本/思考/工具调用、`user` 的 `tool_result` 翻译为 DSH 文本块、推理块与 `cli_tool` 工具卡；
+- **工具边界切 step**：CLI 自己执行工具，等结果就绪后再发工具卡（`cli_tool` 回放真实输出），下一次 `stream()` 继续读同一个进程，而不是重开回合；
+- **插队与停止**：新提示到达时先给旧进程 `SIGTERM`，`interrupt` 只中止当前回合；
+- **辅助请求隔离**：带 `purpose` 的请求（会话标题、摘要）用一次性进程，不复用 `--resume`、不建会话状态，并要求「不要用工具」；
+- **思考与用量**：`thinking` 块映射为 DSH 推理块；每步上报一次 `usage`；
 - 图片：消息里有图片时改用 `--input-format stream-json`，把「文本 + base64 图片」作为一条 user 消息写进 stdin（位置参数 `-p` 无法表达图片）；
-- 权限跟随 `sandboxMode`：`danger-full-access` → `--dangerously-skip-permissions`，`workspace-write` → `--permission-mode acceptEdits`，`read-only` → `--permission-mode plan`。print 模式没有人能回答审批弹窗，不显式指定时 CLI 会把每次工具调用都记成「用户拒绝」，后端会退化成只能聊天；
-- 停止时向子进程发 `SIGTERM`。
+- 权限跟随 `sandboxMode`：`danger-full-access` → `--dangerously-skip-permissions`，`workspace-write` → `--permission-mode acceptEdits`，`read-only` → `--permission-mode plan`。print 模式没有人能回答审批弹窗，不显式指定时 CLI 会把每次工具调用都记成「用户拒绝」，后端会退化成只能聊天。
 
 ## DSH 版本适配层
 
@@ -236,7 +239,7 @@ export const myBackend = {
 ## 已知限制
 
 - **工具映射**覆盖上表列出的 Codex item；其他内部事件不渲染。
-- **Claude Code** 尚不在工具边界切 step，也拿不到 CLI 的模型目录（使用内置默认列表）；捕获不到结果时工具卡显示 `(no captured result for: …)`。
+- **Claude Code** 拿不到 CLI 的模型目录（使用内置默认列表 + provider `/v1/models`）；工具结果在 CLI 未回传时工具卡显示 `(no captured result for: …)`。
 - **后端切换**需要重启插件。
 - 审批请求（`on-request`）目前由适配器自动拒绝，尚未映射成 DSH 审批卡。
 - 客户端 UI 文案暂未接入客户端 locale 服务。

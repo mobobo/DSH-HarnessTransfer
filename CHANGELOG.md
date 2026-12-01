@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.9 — 2026-12-01
+
+Claude Code 后端与 Codex 后端逐项对齐。审计出 5 处缺口，一次补齐：
+
+### Fixed
+
+- **工具结果回放**：工具边界改为「等结果就绪再发工具卡」，`cli_tool` 回放真实输出（此前多为 `(no captured result …)`）。
+- **工具边界切 step**：回合状态改为按 session 保存的队列，第二次 `stream()` 续读同一进程，不再重开回合（此前 `pendingForSession` 是写入后无人读取的死代码）。
+- **插队与停止**：新提示到达时先 `SIGTERM` 旧进程；`interrupt` 只中止当前回合。
+- **辅助请求隔离**：带 `purpose` 的请求（会话标题、摘要）改为一次性进程，不复用 `--resume`、不建会话状态，并要求「不要用工具」（`--restricted` 会触发 CLI 安全模式导致 401，故不用它）。
+
+### Added
+
+- **思考块**：`assistant.thinking` → DSH `reasoning` 块（配合 `--effort`，思考过程可展开）。
+- **用量上报**：Claude Code 每步上报一次 `usage`；Codex 侧解析 `thread/tokenUsage/updated` 并按总量增量上报，两侧 token 计量对齐。
+
 ## 0.2.8 — 2026-12-01
 
 ### Added
