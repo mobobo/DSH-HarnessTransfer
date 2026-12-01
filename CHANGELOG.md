@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.8 — 2026-12-01
+
+### Added
+
+- **Images now reach Claude Code too.** Print mode has no image flag, so when a message carries image blocks the backend switches to `--input-format stream-json` and writes one user message containing the text plus each image as a base64 Anthropic content block on stdin. Verified against a solid-colour probe image (answered "Blue").
+
+### Changed
+
+- The "Claude Code is text-only" limitation is gone from the README; the image path is documented next to the other Claude Code traits.
+
 ## 0.2.7 — 2026-12-01
 
 ### Added

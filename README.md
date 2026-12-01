@@ -142,7 +142,7 @@ DSH step
 - 每个回合运行 `claude -p <prompt> --output-format stream-json --verbose`，cwd 取会话工作区（与 Codex 一致），拿不到时回落到用户主目录；
 - 从 `system/init` 捕获 `session_id`，下一回合用 `--resume` 续接；
 - `assistant` 的文本/工具调用、`user` 的 `tool_result` 翻译为 DSH 文本块与 `cli_tool` 工具卡；
-- **不支持图片**：Claude Code 的 print 模式没有图片入参，图片块会被忽略（Codex 后端已支持）；
+- 图片：消息里有图片时改用 `--input-format stream-json`，把「文本 + base64 图片」作为一条 user 消息写进 stdin（位置参数 `-p` 无法表达图片）；
 - 权限跟随 `sandboxMode`：`danger-full-access` → `--dangerously-skip-permissions`，`workspace-write` → `--permission-mode acceptEdits`，`read-only` → `--permission-mode plan`。print 模式没有人能回答审批弹窗，不显式指定时 CLI 会把每次工具调用都记成「用户拒绝」，后端会退化成只能聊天；
 - 停止时向子进程发 `SIGTERM`。
 
