@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.15 — 2026-12-02
+
+### Fixed
+
+- **CLI 失败不再被吞成「空答复」。** `result` 事件带 `is_error` 时现在上报为可见错误；子进程非零退出且没产出任何 assistant 文本时，把退出码与 stderr 尾部作为错误显示（此前只写进日志）。失效的 `--resume`、未知参数、鉴权失败等都会以「Claude Code 调用失败：…」呈现，而不是一个空气泡。
+- **提问来源白名单补齐 DSH 的真实 kind。** `user-question-reply`、`retry`、`schedule`、`webhook` 视为真实提问；`working-directory`、`tool-registry`、`action-cards`、`ptc-mode`、`plan-mode`、`goal`、`cordis-host-runner`、`agent-message`、`team-message`、`user-approval` 视为通知。此前「回答提问卡」与「重试」会被丢弃，回发上一条旧提问。
+- **interrupt 语义对齐 codex**：主动停止的回合以 `finish{aborted}` 收尾，不再和「模型返回空」不可区分。
+- **续接缓存带回合序号**：`--resume` 只在相邻回合之间使用；若中间几轮被其它后端服务（历史空洞），自动丢弃缓存并新开会话，不再自信地续一段缺了历史的对话。codex 的 thread 复用同样做该校验。
+
+### Added
+
+- trace 记录 claude 进程退出码、是否产出过文本、stderr 尾部，便于下次定位空答复。
+
 ## 0.2.14 — 2026-12-02
 
 ### Fixed
