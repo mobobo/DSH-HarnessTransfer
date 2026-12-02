@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.11 — 2026-12-02
+
+### Fixed
+
+- **Codex 侧同构的空答复**：`continuation without an active turn -> finish` 与 0.2.10 修的 claude 分支是同一个问题——压缩检查点落在工具结果之前时，续读形态的那一步没有活回合，旧代码直接空结束。现在改为在既有 thread 上发一个续接 turn（复用线程，模型能看到自己的工具结果），不再空答复。实测：`interrupt` 掉回合后发续读请求返回 `CODEX_TOOL_OK`，正常续读仍返回 `LIVE_CODEX`。
+
 ## 0.2.10 — 2026-12-02
 
 ### Fixed
