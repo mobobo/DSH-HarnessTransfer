@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.12 — 2026-12-02
+
+### Fixed
+
+- **切换模型后的第一步会答非所问。** 会话里切模型时，DSH 会追加一条 `source.kind = model-selection` 的 user 角色提示（「[model changed: …]」）。旧逻辑只排除 `time-context`/`runtime-context`/`skill-catalog`/`session-reference` 四种注入，于是把这条提示当成了用户提问，后端只把「[model changed: …]」发给新线程，模型只能回「可以继续。请告诉我接下来要处理什么。」。现在改为**白名单**取提问来源（`user`/`skill-invocation`/`agent-instructions`），并维护已知通知黑名单（含 `model-selection`、`compact-checkpoint`、`tool-jobs`、`subagent-settled`）；若遇到未知来源，仍回落到最后一条非通知消息，避免将来新增来源时丢提问。
+
+### Added
+
+- trace 里记录实际采用的 prompt 来源（codex `prompt source=…`、claude `promptSource=…`），方便定位同类问题。
+
 ## 0.2.11 — 2026-12-02
 
 ### Fixed
