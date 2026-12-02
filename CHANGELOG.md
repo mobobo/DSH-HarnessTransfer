@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.14 — 2026-12-02
+
+### Fixed
+
+- **codex 的思考内容看不到。** 网关把推理摘要放在 `item/completed` 的 `summary` 里一次性给出（有的模型才流式发增量），而后端只处理 reasoning 的**增量**事件，完成项里的摘要被当成普通 item 丢掉。现在完成项也会回退读取 `summary`/`content`（增量已到达时不重复）。配合 `~/.codex/config.toml` 顶层 `model_reasoning_summary = "detailed"`（必须写在所有 `[table]` 之前，否则 codex 报 `unrecognized configuration setting` 并忽略），`gpt-6.2-sol-azure` 也能显示思考。
+
+### Notes
+
+- 该设置会让上游多返回一段推理摘要（少量额外 token），不需要时删掉该行即可恢复原行为。
+
 ## 0.2.13 — 2026-12-02
 
 ### Fixed
