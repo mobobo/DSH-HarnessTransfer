@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.10 — 2026-12-02
+
+### Fixed
+
+- **回合中途压缩会产出空回复。** 压缩检查点被插在「工具结果」之前，于是压缩后的下一步看起来像续读，但 CLI 回合其实已经跑完；后端因此返回空的 `finish{stop}`（65 ms、空 assistant 消息），DSH 随即结束回合，表现为「压缩后中断」。现在这种情况改为用 `--resume` 续跑同一 CLI 会话并发送续接提示，不再返回空内容。已用 `claude-haiku-5-5` 复现并验证：压缩后的那一步能正常回答并带上工具真实输出。
+
+### Added
+
+- Claude Code 后端补充 trace（prompt 长度、`purpose`、续读判定、live/队列状态、spawn/resume），写入同一个 `codex-llm-trace.log`。
+
 ## 0.2.9 — 2026-12-01
 
 Claude Code 后端与 Codex 后端逐项对齐。审计出 5 处缺口，一次补齐：
