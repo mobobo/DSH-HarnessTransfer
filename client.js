@@ -131,12 +131,48 @@ window.__ModuleLoader__.load({
       },
     }
 
-    /** Bundle-level card: one independent settings section per backend. */
+    /** Bundle-level card: one settings page per backend, selected by tab. */
+    const BACKEND_ORDER = ['codex', 'claude-code', 'antigravity']
+    const BACKEND_TABS = { codex: 'Codex', 'claude-code': 'Claude Code', antigravity: 'Antigravity' }
+
     function BackendsSettings(props) {
-      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } }, [
-        h(BackendSettings, { key: 'codex', ...props, backend: 'codex' }),
-        h(BackendSettings, { key: 'claude-code', ...props, backend: 'claude-code' }),
-        h(BackendSettings, { key: 'antigravity', ...props, backend: 'antigravity' }),
+      const [mounted, setMounted] = useState(BACKEND_ORDER)
+      const [active, setActive] = useState('codex')
+      useEffect(() => {
+        let cancelled = false
+        Promise.all(BACKEND_ORDER.map((backend) => fetch(`/api/codex-llm/${backend}/settings`, { method: 'GET' })
+          .then((response) => ({ backend, ok: response.ok }))
+          .catch(() => ({ backend, ok: false }))))
+          .then((rows) => {
+            if (cancelled) return
+            const available = rows.filter((row) => row.ok).map((row) => row.backend)
+            if (available.length > 0) {
+              setMounted(available)
+              setActive((previous) => (available.includes(previous) ? previous : available[0]))
+            }
+          })
+        return () => { cancelled = true }
+      }, [])
+      const tabs = mounted.filter((backend) => BACKEND_ORDER.includes(backend))
+      const tabButton = (backend) => h('button', {
+        key: backend,
+        onClick: () => setActive(backend),
+        style: {
+          border: '1px solid var(--dsw-alias-border-l2)',
+          borderRadius: '8px',
+          padding: '5px 12px',
+          font: 'inherit',
+          fontSize: '13px',
+          cursor: 'pointer',
+          background: active === backend ? 'var(--dsw-alias-label-primary)' : 'transparent',
+          color: active === backend ? 'var(--dsw-alias-bg-layer-3)' : 'var(--dsw-alias-label-secondary)',
+        },
+      }, BACKEND_TABS[backend] ?? backend)
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, [
+        h('div', { key: 'tabs', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, tabs.map(tabButton)),
+        tabs.includes(active)
+          ? h(BackendSettings, { key: active, ...props, backend: active })
+          : h('div', { key: 'none', style: { fontSize: '13px', color: 'var(--dsw-alias-label-tertiary)' } }, '没有已挂载的后端'),
       ])
     }
 

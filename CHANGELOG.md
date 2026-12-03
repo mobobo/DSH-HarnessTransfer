@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6 — 2026-12-03
+
+### Changed
+
+- The settings card is now one page per harness: Codex / Claude Code / Antigravity appear as tabs, only the selected backend renders, and backends without a mounted settings route are hidden. This replaces the three stacked sections and keeps each harness's fields independent.
+
 ## 0.3.5 — 2026-12-03
 
 ### Added
