@@ -100,6 +100,8 @@ function resolveSettings(backendId, config, file) {
     claudeBin: typeof file.claudeBin === 'string' ? file.claudeBin : fromConfig('claudeBin', ''),
     antigravityBin: typeof file.antigravityBin === 'string' ? file.antigravityBin : fromConfig('antigravityBin', ''),
     antigravityProxy: typeof file.antigravityProxy === 'string' ? file.antigravityProxy : fromConfig('antigravityProxy', ''),
+    antigravityGeminiKey: typeof file.antigravityGeminiKey === 'string' ? file.antigravityGeminiKey : fromConfig('antigravityGeminiKey', ''),
+    antigravityGeminiBaseUrl: typeof file.antigravityGeminiBaseUrl === 'string' ? file.antigravityGeminiBaseUrl : fromConfig('antigravityGeminiBaseUrl', ''),
   }
 }
 

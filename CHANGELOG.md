@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2 — 2026-12-03
+
+### Added
+
+- Antigravity can run against a custom Gemini API endpoint: `antigravityGeminiKey` (exported as `GEMINI_API_KEY`) and `antigravityGeminiBaseUrl` (exported as `GOOGLE_GEMINI_BASE_URL`), used together with `modelProvider: "gemini"` in the CLI settings. This lets the CLI use Gemini-compatible relays.
+
+### Fixed
+
+- Kill the `agy` child when the step stream finishes and add a 10-minute hard timeout, so a finished run cannot leave orphan processes behind.
+
 ## 0.3.1 — 2026-12-03
 
 ### Fixed
