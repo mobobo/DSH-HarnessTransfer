@@ -16,6 +16,10 @@ import { dirname, join } from 'node:path'
 import { createDshAdapter, detectDshVersion, dshCapabilities } from './lib/dsh-adapter.mjs'
 import { claudeCodeBackend, makeClaudeTools } from './lib/backends/claude-code.mjs'
 import { antigravityBackend, makeAntigravityTools } from './lib/backends/antigravity.mjs'
+import { descriptor as codexDescriptor } from './lib/backends/codex.mjs'
+import { descriptor as claudeDescriptor } from './lib/backends/claude-code.mjs'
+import { descriptor as antigravityDescriptor } from './lib/backends/antigravity.mjs'
+import { registerMount, unregisterMount, listMounts, markRoutesRegistered, routesRegistered } from './lib/registry.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
 import { homeDir, traceFile } from './lib/platform.mjs'
 
@@ -41,7 +45,7 @@ export const Config = z.object({
 })
 
 const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')
-const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin']
+const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl']
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -133,6 +137,12 @@ export function apply(ctx, config) {
     tools = backend.tools
   }
 
+  const descriptor = backendId === 'antigravity' ? antigravityDescriptor
+    : backendId === 'claude-code' ? claudeDescriptor
+      : codexDescriptor
+  registerMount(descriptor)
+  ctx.effect(() => () => unregisterMount(descriptor.id), 'dsh-codex-llm: registry entry')
+
   const adapter = createDshAdapter({ provider, backend, ctx, settings: currentSettings })
   const baseListModels = adapter.listModels.bind(adapter)
   adapter.listModels = async (providerId) => {
@@ -153,6 +163,23 @@ export function apply(ctx, config) {
   // Routes are namespaced by backend so two instances of this plugin can be
   // mounted side by side (codex + claude-code) with separate settings pages.
   const base = `/api/codex-llm/${backendId}`
+  if (!routesRegistered()) {
+    markRoutesRegistered()
+    try {
+      ctx.effect(() => ctx.connection.fetch.register({
+        path: '/api/codex-llm/backends',
+        methods: ['GET'],
+        requestBody: 'buffered',
+        fetch: async () => new Response(JSON.stringify({ backends: listMounts().map((entry) => ({ id: entry.id, label: entry.label })) }), {
+          status: 200,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+        }),
+      }), 'dsh-codex-llm: backend registry route')
+    } catch {
+      /* route already provided by another mount */
+    }
+  }
+
   try {
     ctx.effect(() => ctx.connection.fetch.register({
       path: `${base}/settings`,
@@ -166,13 +193,15 @@ export function apply(ctx, config) {
         const providerInfo = typeof backend.providerSummary === 'function' ? backend.providerSummary() : null
         const restartRequired = currentSettings.backend !== backend.id
         if (request.method === 'GET') {
-          return json({ ...currentSettings, activeBackend: backend.id, restartRequired, provider: providerInfo, source: 'effective' })
+          return json({ ...currentSettings, activeBackend: backend.id, restartRequired, provider: providerInfo, descriptor, source: 'effective' })
         }
         let body
         try { body = await request.json() } catch { return json({ error: 'invalid JSON body' }, 400) }
         if (!isPlainObject(body)) return json({ error: 'invalid body' }, 400)
         const patch = {}
-        for (const key of SETTINGS_KEYS) {
+        // Descriptor fields are the contract: a new harness only declares them.
+        const allowed = new Set([...SETTINGS_KEYS, ...(Array.isArray(descriptor?.fields) ? descriptor.fields.map((field) => field.key) : [])])
+        for (const key of allowed) {
           if (typeof body[key] === 'string') patch[key] = body[key]
         }
         currentSettings = resolveSettings(backendId, config, writeFileSettings(backendId, patch))

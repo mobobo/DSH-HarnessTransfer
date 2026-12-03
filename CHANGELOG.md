@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 — 2026-12-03
+
+### Added
+
+- Backend registry (`lib/registry.mjs`): every backend ships a `descriptor` (label, copy, settings fields, option lists). Mounts register themselves; `GET /api/codex-llm/backends` lists what is mounted and `GET /api/codex-llm/<backend>/settings` returns the descriptor.
+- The settings card is now rendered entirely from those descriptors: tabs and form fields come from the registry, and the settings POST accepts any key declared by the descriptor.
+
+### Changed
+
+- Adding a harness now means: implement the backend + export `descriptor`, then mount it. No UI or `SETTINGS_KEYS` edits.
+
 ## 0.3.6 — 2026-12-03
 
 ### Changed

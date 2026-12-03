@@ -79,84 +79,28 @@ window.__ModuleLoader__.load({
       ])
     }
 
-    /** Per-backend settings page metadata: one page per mounted backend instance. */
-    const BACKEND_PAGES = {
-      codex: {
-        key: 'dsh-codex-llm:codex',
-        id: 'dsh-codex-llm-config-codex',
-        title: 'Codex 后端',
-        subtitle: '标准会话切到 codex 模型时使用；修改写入设置，对下一次新建的 Codex 线程生效。',
-        binKey: 'codexBin',
-        binLabel: 'codex 可执行文件',
-        binPlaceholder: '留空 = 自动（DSH_CODEX_BIN → 插件 codex-bin → PATH）',
-        binHint: '需要钉住某个 codex 版本时填绝对路径，升级不影响本插件。',
-        catalogHint: '勾选的模型会出现在会话的模型选择器里；全部勾选等价于「Codex 目录里的全部模型」。',
-        loading: '正在读取 Codex 模型目录…',
-        extraHint: '这里填的 id 会原样透传给 Codex；目录里没有也会出现在选择器里。',
-        permissionHint: 'never 表示从不询问；on-request 的请求目前由适配器自动拒绝。',
-        saved: '已保存，对下一次新建的 Codex 线程生效',
-        providerLabel: '第三方 provider（~/.codex/config.toml）',
-      },
-      antigravity: {
-        key: 'dsh-codex-llm:antigravity',
-        id: 'dsh-codex-llm-config-antigravity',
-        title: 'Antigravity 后端',
-        subtitle: '标准会话切到 Antigravity 模型时使用；agy 以 Gemini API key 方式运行，可把端点指向 Gemini 兼容中转。',
-        binKey: 'antigravityBin',
-        binLabel: 'agy 可执行文件',
-        binPlaceholder: '留空 = 自动（PATH 里的 agy）',
-        binHint: '需要钉住某个 Antigravity CLI 版本时填绝对路径。',
-        catalogHint: '勾选的模型会出现在会话的模型选择器里；每个模型单独选择思考强度。',
-        loading: '正在读取 Antigravity 模型目录…',
-        extraHint: '这里填的 id 会原样透传给 agy；目录里没有也会出现在选择器里。',
-        permissionHint: 'agy 的权限由 CLI 自身的配置控制。',
-        saved: '已保存，对下一次新建的 Antigravity 回合生效',
-        providerLabel: 'Gemini 端点（插件设置）',
-      },
-      'claude-code': {
-        key: 'dsh-codex-llm:claude-code',
-        id: 'dsh-codex-llm-config-claude',
-        title: 'Claude Code 后端',
-        subtitle: '标准会话切到 claude-code 模型时使用；权限由下面的沙箱与审批设置映射到 claude 的 --permission-mode。',
-        binKey: 'claudeBin',
-        binLabel: 'claude 可执行文件',
-        binPlaceholder: '留空 = 自动（PATH → npm 安装的 claude.exe）',
-        binHint: '需要钉住某个 Claude Code 版本时填绝对路径，升级不影响本插件。',
-        catalogHint: '勾选的模型会出现在会话的模型选择器里；全部勾选等价于「Claude Code 目录里的全部模型」。',
-        loading: '正在读取 Claude Code 模型目录…',
-        extraHint: '这里填的 id 会原样透传给 claude；目录里没有也会出现在选择器里。',
-        permissionHint: 'print 模式无人应答审批：全放开 + never 才会 --dangerously-skip-permissions，其余退化为 acceptEdits。',
-        saved: '已保存，对下一次新建的 Claude Code 回合生效',
-        providerLabel: '第三方 provider（~/.claude/settings.json）',
-      },
-    }
-
-    /** Bundle-level card: one settings page per backend, selected by tab. */
-    const BACKEND_ORDER = ['codex', 'claude-code', 'antigravity']
-    const BACKEND_TABS = { codex: 'Codex', 'claude-code': 'Claude Code', antigravity: 'Antigravity' }
-
+    /** Bundle-level card: tabs come from the server-side backend registry. */
     function BackendsSettings(props) {
-      const [mounted, setMounted] = useState(BACKEND_ORDER)
-      const [active, setActive] = useState('codex')
+      const [backends, setBackends] = useState([])
+      const [active, setActive] = useState('')
       useEffect(() => {
         let cancelled = false
-        Promise.all(BACKEND_ORDER.map((backend) => fetch(`/api/codex-llm/${backend}/settings`, { method: 'GET' })
-          .then((response) => ({ backend, ok: response.ok }))
-          .catch(() => ({ backend, ok: false }))))
-          .then((rows) => {
+        fetch('/api/codex-llm/backends')
+          .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
+          .then((value) => {
             if (cancelled) return
-            const available = rows.filter((row) => row.ok).map((row) => row.backend)
-            if (available.length > 0) {
-              setMounted(available)
-              setActive((previous) => (available.includes(previous) ? previous : available[0]))
+            const rows = Array.isArray(value?.backends) ? value.backends : []
+            setBackends(rows)
+            if (rows.length > 0) {
+              setActive((previous) => (rows.some((row) => row.id === previous) ? previous : rows[0].id))
             }
           })
+          .catch(() => { if (!cancelled) setBackends([]) })
         return () => { cancelled = true }
       }, [])
-      const tabs = mounted.filter((backend) => BACKEND_ORDER.includes(backend))
-      const tabButton = (backend) => h('button', {
-        key: backend,
-        onClick: () => setActive(backend),
+      const tab = (row) => h('button', {
+        key: row.id,
+        onClick: () => setActive(row.id),
         style: {
           border: '1px solid var(--dsw-alias-border-l2)',
           borderRadius: '8px',
@@ -164,22 +108,35 @@ window.__ModuleLoader__.load({
           font: 'inherit',
           fontSize: '13px',
           cursor: 'pointer',
-          background: active === backend ? 'var(--dsw-alias-label-primary)' : 'transparent',
-          color: active === backend ? 'var(--dsw-alias-bg-layer-3)' : 'var(--dsw-alias-label-secondary)',
+          background: active === row.id ? 'var(--dsw-alias-label-primary)' : 'transparent',
+          color: active === row.id ? 'var(--dsw-alias-bg-layer-3)' : 'var(--dsw-alias-label-secondary)',
         },
-      }, BACKEND_TABS[backend] ?? backend)
+      }, row.label ?? row.id)
+      const current = backends.find((row) => row.id === active)
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } }, [
-        h('div', { key: 'tabs', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, tabs.map(tabButton)),
-        tabs.includes(active)
-          ? h(BackendSettings, { key: active, ...props, backend: active })
-          : h('div', { key: 'none', style: { fontSize: '13px', color: 'var(--dsw-alias-label-tertiary)' } }, '没有已挂载的后端'),
+        h('div', { key: 'tabs', style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, backends.map(tab)),
+        current === undefined
+          ? h('div', { key: 'none', style: { fontSize: '13px', color: 'var(--dsw-alias-label-tertiary)' } }, '没有已挂载的后端')
+          : h(BackendSettings, { key: current.id, ...props, backend: current.id }),
       ])
     }
 
+    const primaryButton = {
+      border: '1px solid transparent', borderRadius: '8px', padding: '5px 14px', font: 'inherit', fontSize: '13px',
+      background: 'var(--dsw-alias-label-primary)', color: 'var(--dsw-alias-bg-layer-3)',
+    }
+    const secondaryButton = {
+      border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', padding: '5px 14px', font: 'inherit', fontSize: '13px',
+      cursor: 'pointer', background: 'transparent', color: 'var(--dsw-alias-label-secondary)',
+    }
+
+    /**
+     * One settings page, rendered entirely from the backend descriptor the
+     * plugin serves. A new harness only ships a descriptor — this code stays put.
+     */
     function BackendSettings({ backend }) {
-      const meta = BACKEND_PAGES[backend] ?? BACKEND_PAGES.codex
-      const EMPTY = { models: '', codexBin: '', claudeBin: '', approvalPolicy: 'never', sandboxMode: 'workspace-write', antigravityBin: '', antigravityProxy: '', antigravityGeminiKey: '', antigravityGeminiBaseUrl: '' }
-      const [values, setValues] = useState(EMPTY)
+      const [descriptor, setDescriptor] = useState(null)
+      const [values, setValues] = useState({})
       const [saved, setSaved] = useState(null)
       const [catalog, setCatalog] = useState([])
       const [catalogError, setCatalogError] = useState('')
@@ -194,19 +151,13 @@ window.__ModuleLoader__.load({
           .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
           .then((value) => {
             if (cancelled) return
-            const next = {
-              models: typeof value?.models === 'string' ? value.models : '',
-              codexBin: typeof value?.codexBin === 'string' ? value.codexBin : '',
-              claudeBin: typeof value?.claudeBin === 'string' ? value.claudeBin : '',
-              antigravityBin: typeof value?.antigravityBin === 'string' ? value.antigravityBin : '',
-              antigravityProxy: typeof value?.antigravityProxy === 'string' ? value.antigravityProxy : '',
-              antigravityGeminiKey: typeof value?.antigravityGeminiKey === 'string' ? value.antigravityGeminiKey : '',
-              antigravityGeminiBaseUrl: typeof value?.antigravityGeminiBaseUrl === 'string' ? value.antigravityGeminiBaseUrl : '',
-              approvalPolicy: typeof value?.approvalPolicy === 'string' ? value.approvalPolicy : 'never',
-              sandboxMode: typeof value?.sandboxMode === 'string' ? value.sandboxMode : 'workspace-write',
+            const next = {}
+            for (const [key, entry] of Object.entries(value ?? {})) {
+              if (typeof entry === 'string') next[key] = entry
             }
             setValues(next)
             setSaved(next)
+            setDescriptor(value?.descriptor ?? null)
             setProviderInfo(value?.provider ?? null)
           })
           .catch(() => { if (!cancelled) setStatus('读取设置失败') })
@@ -222,7 +173,7 @@ window.__ModuleLoader__.load({
       }, [backend])
 
       const catalogIds = new Set(catalog.map((model) => model.id))
-      const parts = values.models === '' ? catalog.map((model) => model.id) : values.models.split(',').map((id) => id.trim()).filter(Boolean)
+      const parts = (values.models ?? '') === '' ? catalog.map((model) => model.id) : (values.models ?? '').split(',').map((id) => id.trim()).filter(Boolean)
       const selected = new Set(parts.filter((id) => catalogIds.has(id)))
       const extraIds = parts.filter((id) => !catalogIds.has(id))
       const applySelection = (checkedIds, extras) => {
@@ -246,15 +197,14 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setStatus('')
         try {
-          const payload = { ...values }
           const response = await fetch(`/api/codex-llm/${backend}/settings`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify(values),
           })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           setSaved(values)
-          setStatus(meta.saved)
+          setStatus(descriptor?.savedHint ?? '已保存')
         } catch (error) {
           setStatus(`保存失败：${error?.message ?? error}`)
         } finally {
@@ -265,8 +215,8 @@ window.__ModuleLoader__.load({
       const set = (key) => (event) => setValues((previous) => ({ ...previous, [key]: event.target.value }))
 
       const card = {
-        border: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-bg-layer-2)',
-        borderRadius: '12px', padding: '2px 16px 14px', display: 'flex', flexDirection: 'column', gap: '2px',
+        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '10px', padding: '0 16px 16px',
+        background: 'var(--dsw-alias-bg-layer-2)', display: 'flex', flexDirection: 'column',
       }
       const heading = { fontSize: '14px', fontWeight: 600, color: 'var(--dsw-alias-label-primary)', padding: '14px 0 4px' }
       const subheading = { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.5, marginBottom: '6px' }
@@ -274,30 +224,28 @@ window.__ModuleLoader__.load({
       const label = { fontSize: '13px', fontWeight: 500, color: 'var(--dsw-alias-label-primary)' }
       const hint = { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary)', lineHeight: 1.5 }
       const control = {
-        border: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-bg-layer-3)',
-        color: 'var(--dsw-alias-label-primary)', borderRadius: '8px', height: '34px',
-        padding: '0 12px', font: 'inherit', fontSize: '13px',
+        width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: '13px', padding: '6px 10px',
+        borderRadius: '7px', border: '1px solid var(--dsw-alias-border-l2)',
+        background: 'var(--dsw-alias-bg-layer-3)', color: 'var(--dsw-alias-label-primary)',
       }
       const modelRow = {
-        display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 10px', borderRadius: '8px',
-        border: '1px solid var(--dsw-alias-border-l2)', background: 'var(--dsw-alias-bg-layer-3)',
+        display: 'flex', alignItems: 'flex-start', gap: '8px', padding: '5px 8px',
+        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '7px', background: 'var(--dsw-alias-bg-layer-3)',
       }
       const modelMeta = { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }
       const modelName = { fontSize: '13px', color: 'var(--dsw-alias-label-primary)' }
       const modelId = { fontSize: '11px', color: 'var(--dsw-alias-label-tertiary)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }
       const footer = { display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '12px', borderTop: '1px solid var(--dsw-alias-border-l2)' }
-      const primary = {
-        border: '1px solid transparent', borderRadius: '8px', padding: '5px 14px', font: 'inherit', fontSize: '13px',
-        cursor: dirty && !busy ? 'pointer' : 'default', opacity: dirty && !busy ? 1 : 0.4,
-        background: 'var(--dsw-alias-label-primary)', color: 'var(--dsw-alias-bg-layer-3)',
-      }
-      const secondary = {
-        border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '8px', padding: '5px 14px', font: 'inherit', fontSize: '13px',
-        cursor: 'pointer', background: 'transparent', color: 'var(--dsw-alias-label-secondary)',
+
+      if (descriptor === null) {
+        return h('div', { style: { fontSize: '13px', color: 'var(--dsw-alias-label-tertiary)', padding: '12px 0' } }, status !== '' ? status : '正在读取配置…')
       }
 
+      const fields = Array.isArray(descriptor.fields) ? descriptor.fields : []
+      const modelField = fields.find((field) => field.kind === 'models')
+
       const modelList = catalog.length === 0
-        ? h('div', { key: 'empty', style: hint }, catalogError !== '' ? `模型目录读取失败：${catalogError}` : meta.loading)
+        ? h('div', { key: 'empty', style: hint }, catalogError !== '' ? `模型目录读取失败：${catalogError}` : '正在读取模型目录…')
         : h('div', { key: 'list', style: { display: 'flex', flexDirection: 'column', gap: '6px' } }, catalog.map((model) => {
           const checked = selected.has(model.id)
           return h('label', { key: model.id, style: modelRow }, [
@@ -310,24 +258,46 @@ window.__ModuleLoader__.load({
           ])
         }))
 
+      const renderField = (field) => {
+        if (field.kind === 'select') {
+          return h('div', { key: field.key, style: row }, [
+            h('label', { key: 'l', style: label }, field.label),
+            h('select', { key: 'i', style: control, value: values[field.key] ?? '', onChange: set(field.key) },
+              (field.options ?? []).map((option) => h('option', { key: option.value, value: option.value }, option.label))),
+            field.hint ? h('div', { key: 'h', style: hint }, field.hint) : null,
+          ])
+        }
+        return h('div', { key: field.key, style: row }, [
+          h('label', { key: 'l', style: label }, field.label),
+          h('input', {
+            key: 'i', style: control,
+            type: field.kind === 'password' ? 'password' : 'text',
+            value: values[field.key] ?? '',
+            placeholder: field.placeholder ?? '',
+            onChange: set(field.key),
+          }),
+          field.hint ? h('div', { key: 'h', style: hint }, field.hint) : null,
+        ])
+      }
+
       return h('div', { style: card }, [
-        h('div', { key: 'h', style: heading }, meta.title),
-        h('div', { key: 's', style: subheading }, meta.subtitle),
+        h('div', { key: 'h', style: heading }, `${descriptor.label ?? descriptor.id} 后端`),
+        descriptor.subtitle ? h('div', { key: 's', style: subheading }, descriptor.subtitle) : null,
         providerInfo === null
           ? null
           : h('div', { key: 'provider', style: row }, [
-            h('label', { key: 'l', style: label }, meta.providerLabel),
+            h('label', { key: 'l', style: label }, '服务商'),
             h('div', { key: 'v', style: { ...hint, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '11px' } }, [
               `${providerInfo.baseUrl ?? '未配置'}${providerInfo.model ? `  ·  默认模型 ${providerInfo.model}` : ''}${providerInfo.id ? `  ·  ${providerInfo.id}` : ''}`,
             ]),
             h('div', { key: 'h', style: hint }, '地址与凭据由 CLI 自己的配置文件提供，本页只读取不写入。'),
           ]),
-        h('div', { key: 'models', style: row }, [
+        modelField === undefined ? null : h('div', { key: 'models', style: row }, [
           h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', gap: '10px' } }, [
-            h('span', { key: 'l', style: { ...label, flex: 1 } }, '显示的模型'),
-            h('button', { key: 'all', style: secondary, onClick: selectAll }, '全选'),
+            h('span', { key: 'l', style: { ...label, flex: 1 } }, modelField.label ?? '显示的模型'),
+            h('button', { key: 'all', style: secondaryButton, onClick: selectAll }, '全选'),
           ]),
-          h('div', { key: 'hint', style: hint }, meta.catalogHint),
+          descriptor.catalogHint ? h('div', { key: 'hint', style: hint }, descriptor.catalogHint) : null,
           modelList,
           h('div', { key: 'extra', style: { display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '6px' } }, [
             h('label', { key: 'l', style: label }, '额外模型 id（可选）'),
@@ -336,43 +306,10 @@ window.__ModuleLoader__.load({
               placeholder: '目录外的模型 id，逗号分隔，例如自建中转暴露的模型',
               onChange: (event) => setExtras(event.target.value),
             }),
-            h('div', { key: 'h', style: hint }, meta.extraHint),
+            descriptor.extraHint ? h('div', { key: 'h', style: hint }, descriptor.extraHint) : null,
           ]),
         ]),
-        h('div', { key: 'bin', style: row }, [
-          h('label', { key: 'l', style: label }, meta.binLabel),
-          h('input', { key: 'i', style: control, value: values[meta.binKey] ?? '', placeholder: meta.binPlaceholder, onChange: set(meta.binKey) }),
-          h('div', { key: 'h', style: hint }, meta.binHint),
-        ]),
-        backend === 'antigravity'
-          ? h('div', { key: 'agy', style: row }, [
-            h('label', { key: 'l1', style: label }, 'Gemini 端点'),
-            h('input', { key: 'i1', style: control, value: values.antigravityGeminiBaseUrl, placeholder: '留空 = 官方 Gemini API；例如 https://momoapi.asia', onChange: set('antigravityGeminiBaseUrl') }),
-            h('div', { key: 'h1', style: hint }, '映射到 GOOGLE_GEMINI_BASE_URL；配合 agy 设置 modelProvider=gemini 使用。'),
-            h('label', { key: 'l2', style: { ...label, paddingTop: '6px' } }, 'Gemini API Key'),
-            h('input', { key: 'i2', style: control, type: 'password', value: values.antigravityGeminiKey, placeholder: '留空 = 使用 agy 自身的登录凭据', onChange: set('antigravityGeminiKey') }),
-            h('div', { key: 'h2', style: hint }, '映射到 GEMINI_API_KEY；只保存在本机设置文件里。'),
-            h('label', { key: 'l3', style: { ...label, paddingTop: '6px' } }, '出站代理（可选）'),
-            h('input', { key: 'i3', style: control, value: values.antigravityProxy, placeholder: '留空 = 直连；例如 http://127.0.0.1:18080', onChange: set('antigravityProxy') }),
-            h('div', { key: 'h3', style: hint }, '仅在需要把 agy 请求绑到 VPN 出口时填写。'),
-          ])
-          : h('div', { key: 'approval', style: row }, [
-          h('label', { key: 'l', style: label }, '审批策略'),
-          h('select', { key: 'i', style: control, value: values.approvalPolicy, onChange: set('approvalPolicy') }, [
-            h('option', { key: 'a', value: 'never' }, 'never（从不询问）'),
-            h('option', { key: 'b', value: 'on-request' }, 'on-request（需要时请求；当前自动拒绝）'),
-            h('option', { key: 'c', value: 'untrusted' }, 'untrusted（只信任沙箱内操作）'),
-          ]),
-          h('div', { key: 'h', style: hint }, meta.permissionHint),
-        ]),
-        h('div', { key: 'sandbox', style: row }, [
-          h('label', { key: 'l', style: label }, '沙箱模式'),
-          h('select', { key: 'i', style: control, value: values.sandboxMode, onChange: set('sandboxMode') }, [
-            h('option', { key: 'a', value: 'read-only' }, 'read-only（只读）'),
-            h('option', { key: 'b', value: 'workspace-write' }, '可写工作区'),
-            h('option', { key: 'c', value: 'danger-full-access' }, '全放开'),
-          ]),
-        ]),
+        fields.filter((field) => field.kind !== 'models').map(renderField),
         h('div', { key: 'compat', style: row }, [
           h('div', { key: 'head', style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
             h('span', { key: 'l', style: label }, '字段兼容（版本适配）'),
@@ -386,8 +323,8 @@ window.__ModuleLoader__.load({
           ]))),
         ]),
         h('div', { key: 'footer', style: footer }, [
-          h('button', { key: 'save', style: primary, disabled: !dirty || busy, onClick: save }, busy ? '保存中…' : '保存'),
-          h('button', { key: 'discard', style: secondary, disabled: !dirty || busy, onClick: discard }, '撤销'),
+          h('button', { key: 'save', style: primaryButton, disabled: !dirty || busy, onClick: save }, busy ? '保存中…' : '保存'),
+          h('button', { key: 'discard', style: secondaryButton, disabled: !dirty || busy, onClick: discard }, '撤销'),
           h('span', { key: 'status', style: { ...hint, color: status.includes('失败') ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-tertiary)' } }, status),
         ]),
       ])
