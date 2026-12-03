@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-03
+
+### Docs
+
+- `docs/ADDING_A_HARNESS.md`: the contract for adding a new harness — backend module, descriptor, entry wiring, profile mount, verification checklist and the hard rules (unique provider/tool ids, one model per entry with `reasoning.efforts`, never hide CLI capabilities, child-process safety).
+
 ## 0.4.0 — 2026-12-03
 
 ### Added
