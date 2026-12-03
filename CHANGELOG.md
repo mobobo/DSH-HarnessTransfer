@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — 2026-12-03
+
+### Added
+
+- **Antigravity backend** (`backend: antigravity`) driving Google's `agy` CLI in headless stream-json mode: `init` / `step_update` / `result` parsing, `--conversation` resume, `--effort` mapping, tool steps rendered through `cli_tool`.
+- `antigravityBin` and `antigravityProxy` settings; the proxy lets `agy` egress through a VPN-bound local proxy when direct Google access is blocked.
+
+### Known limitations
+
+- Antigravity requires an account eligible for the Antigravity program; an ineligible account fails at run time with the CLI's eligibility error.
+
 ## 0.2.16 — 2026-12-03
 
 ### Fixed

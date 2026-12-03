@@ -15,6 +15,7 @@ import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createDshAdapter, detectDshVersion, dshCapabilities } from './lib/dsh-adapter.mjs'
 import { claudeCodeBackend, makeClaudeTools } from './lib/backends/claude-code.mjs'
+import { antigravityBackend } from './lib/backends/antigravity.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
 import { homeDir, traceFile } from './lib/platform.mjs'
 
@@ -27,7 +28,7 @@ export const name = 'dsh-codex-llm'
 export const inject = ['llm', 'tools', 'settings', 'connection', 'sessions']
 
 export const Config = z.object({
-  backend: z.union(['codex', 'claude-code']).default('codex').description('后端：codex 或 claude-code；换后端只需改这一项'),
+  backend: z.union(['codex', 'claude-code', 'antigravity']).default('codex').description('后端：codex、claude-code 或 antigravity；换后端只需改这一项'),
   models: z.string().default('').description('要显示的模型 id，逗号分隔；留空显示后端目录里的全部模型'),
   codexBin: z.string().default('').description('codex 可执行文件路径；留空按 DSH_CODEX_BIN → 插件 codex-bin → PATH（codex 后端）'),
   approvalPolicy: z.union(['never', 'on-request', 'untrusted']).default('never')
@@ -35,6 +36,8 @@ export const Config = z.object({
   sandboxMode: z.union(['read-only', 'workspace-write', 'danger-full-access']).default('workspace-write')
     .description('沙箱范围：Codex 为 sandbox；Claude Code 映射为 --permission-mode'),
   claudeBin: z.string().default('').description('claude 可执行文件路径；留空按 PATH 查找（claude-code 后端）'),
+  antigravityBin: z.string().default('').description('agy 可执行文件路径；留空按 PATH 查找（antigravity 后端）'),
+  antigravityProxy: z.string().default('').description('agy 出站代理（如 http://127.0.0.1:18080）；留空直连（antigravity 后端）'),
 })
 
 const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')

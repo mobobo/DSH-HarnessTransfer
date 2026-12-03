@@ -1,4 +1,4 @@
-# dsh-codex-llm: registers one agent-CLI provider (codex | claude-code).
+# dsh-codex-llm: registers one agent-CLI provider (codex | claude-code | antigravity).
 - insert:
     - id: dsh-codex-llm
       name: dsh-codex-llm
@@ -9,3 +9,5 @@
         approvalPolicy: never
         sandboxMode: workspace-write
         claudeBin: ''
+        antigravityBin: ''
+        antigravityProxy: ''
