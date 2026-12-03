@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — 2026-12-04
+
+### Fixed
+
+- Antigravity runs now fail fast when the upstream never answers: if `agy` produces no output for 90 seconds the turn ends with a clear error instead of staying silent until the 10-minute hard timeout.
+
 ## 0.4.1 — 2026-12-03
 
 ### Docs
