@@ -20,6 +20,7 @@ window.__ModuleLoader__.load({
       'padding:1px 7px;font-size:11px;line-height:17px;font-weight:500;',
       'color:#7c5cff;background:rgba(124,92,255,.12);border:1px solid rgba(124,92,255,.35)}',
       '.dcb-badge-claude{color:#c1704e;background:rgba(193,112,78,.14);border-color:rgba(193,112,78,.42)}',
+      '.dcb-badge-antigravity{color:#2f8f6b;background:rgba(47,143,107,.14);border-color:rgba(47,143,107,.42)}',
       '.dcb-dot{width:5px;height:5px;border-radius:50%;background:currentColor}',
     ].join('')
 
@@ -27,6 +28,7 @@ window.__ModuleLoader__.load({
     const BACKENDS = {
       codex: { label: 'Codex', className: 'dcb-badge' },
       'claude-code': { label: 'Claude Code', className: 'dcb-badge dcb-badge-claude' },
+      antigravity: { label: 'Antigravity', className: 'dcb-badge dcb-badge-antigravity' },
     }
 
     function ensureStyle() {
@@ -95,6 +97,22 @@ window.__ModuleLoader__.load({
         saved: '已保存，对下一次新建的 Codex 线程生效',
         providerLabel: '第三方 provider（~/.codex/config.toml）',
       },
+      antigravity: {
+        key: 'dsh-codex-llm:antigravity',
+        id: 'dsh-codex-llm-config-antigravity',
+        title: 'Antigravity 后端',
+        subtitle: '标准会话切到 Antigravity 模型时使用；agy 以 Gemini API key 方式运行，可把端点指向 Gemini 兼容中转。',
+        binKey: 'antigravityBin',
+        binLabel: 'agy 可执行文件',
+        binPlaceholder: '留空 = 自动（PATH 里的 agy）',
+        binHint: '需要钉住某个 Antigravity CLI 版本时填绝对路径。',
+        catalogHint: '勾选的模型会出现在会话的模型选择器里；每个模型单独选择思考强度。',
+        loading: '正在读取 Antigravity 模型目录…',
+        extraHint: '这里填的 id 会原样透传给 agy；目录里没有也会出现在选择器里。',
+        permissionHint: 'agy 的权限由 CLI 自身的配置控制。',
+        saved: '已保存，对下一次新建的 Antigravity 回合生效',
+        providerLabel: 'Gemini 端点（插件设置）',
+      },
       'claude-code': {
         key: 'dsh-codex-llm:claude-code',
         id: 'dsh-codex-llm-config-claude',
@@ -118,12 +136,13 @@ window.__ModuleLoader__.load({
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } }, [
         h(BackendSettings, { key: 'codex', ...props, backend: 'codex' }),
         h(BackendSettings, { key: 'claude-code', ...props, backend: 'claude-code' }),
+        h(BackendSettings, { key: 'antigravity', ...props, backend: 'antigravity' }),
       ])
     }
 
     function BackendSettings({ backend }) {
       const meta = BACKEND_PAGES[backend] ?? BACKEND_PAGES.codex
-      const EMPTY = { models: '', codexBin: '', claudeBin: '', approvalPolicy: 'never', sandboxMode: 'workspace-write' }
+      const EMPTY = { models: '', codexBin: '', claudeBin: '', approvalPolicy: 'never', sandboxMode: 'workspace-write', antigravityBin: '', antigravityProxy: '', antigravityGeminiKey: '', antigravityGeminiBaseUrl: '' }
       const [values, setValues] = useState(EMPTY)
       const [saved, setSaved] = useState(null)
       const [catalog, setCatalog] = useState([])
@@ -143,6 +162,10 @@ window.__ModuleLoader__.load({
               models: typeof value?.models === 'string' ? value.models : '',
               codexBin: typeof value?.codexBin === 'string' ? value.codexBin : '',
               claudeBin: typeof value?.claudeBin === 'string' ? value.claudeBin : '',
+              antigravityBin: typeof value?.antigravityBin === 'string' ? value.antigravityBin : '',
+              antigravityProxy: typeof value?.antigravityProxy === 'string' ? value.antigravityProxy : '',
+              antigravityGeminiKey: typeof value?.antigravityGeminiKey === 'string' ? value.antigravityGeminiKey : '',
+              antigravityGeminiBaseUrl: typeof value?.antigravityGeminiBaseUrl === 'string' ? value.antigravityGeminiBaseUrl : '',
               approvalPolicy: typeof value?.approvalPolicy === 'string' ? value.approvalPolicy : 'never',
               sandboxMode: typeof value?.sandboxMode === 'string' ? value.sandboxMode : 'workspace-write',
             }
@@ -285,7 +308,19 @@ window.__ModuleLoader__.load({
           h('input', { key: 'i', style: control, value: values[meta.binKey] ?? '', placeholder: meta.binPlaceholder, onChange: set(meta.binKey) }),
           h('div', { key: 'h', style: hint }, meta.binHint),
         ]),
-        h('div', { key: 'approval', style: row }, [
+        backend === 'antigravity'
+          ? h('div', { key: 'agy', style: row }, [
+            h('label', { key: 'l1', style: label }, 'Gemini 端点'),
+            h('input', { key: 'i1', style: control, value: values.antigravityGeminiBaseUrl, placeholder: '留空 = 官方 Gemini API；例如 https://momoapi.asia', onChange: set('antigravityGeminiBaseUrl') }),
+            h('div', { key: 'h1', style: hint }, '映射到 GOOGLE_GEMINI_BASE_URL；配合 agy 设置 modelProvider=gemini 使用。'),
+            h('label', { key: 'l2', style: { ...label, paddingTop: '6px' } }, 'Gemini API Key'),
+            h('input', { key: 'i2', style: control, type: 'password', value: values.antigravityGeminiKey, placeholder: '留空 = 使用 agy 自身的登录凭据', onChange: set('antigravityGeminiKey') }),
+            h('div', { key: 'h2', style: hint }, '映射到 GEMINI_API_KEY；只保存在本机设置文件里。'),
+            h('label', { key: 'l3', style: { ...label, paddingTop: '6px' } }, '出站代理（可选）'),
+            h('input', { key: 'i3', style: control, value: values.antigravityProxy, placeholder: '留空 = 直连；例如 http://127.0.0.1:18080', onChange: set('antigravityProxy') }),
+            h('div', { key: 'h3', style: hint }, '仅在需要把 agy 请求绑到 VPN 出口时填写。'),
+          ])
+          : h('div', { key: 'approval', style: row }, [
           h('label', { key: 'l', style: label }, '审批策略'),
           h('select', { key: 'i', style: control, value: values.approvalPolicy, onChange: set('approvalPolicy') }, [
             h('option', { key: 'a', value: 'never' }, 'never（从不询问）'),
@@ -294,7 +329,7 @@ window.__ModuleLoader__.load({
           ]),
           h('div', { key: 'h', style: hint }, meta.permissionHint),
         ]),
-        h('div', { key: 'sandbox', style: row }, [
+        backend === 'antigravity' ? null : h('div', { key: 'sandbox', style: row }, [
           h('label', { key: 'l', style: label }, '沙箱模式'),
           h('select', { key: 'i', style: control, value: values.sandboxMode, onChange: set('sandboxMode') }, [
             h('option', { key: 'a', value: 'read-only' }, 'read-only（只读）'),

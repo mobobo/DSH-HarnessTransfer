@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Harness 转接",
-    "description": "把本地智能体 CLI（Codex、Claude Code）接成 DSH 的标准模型 provider。在模型选择器的 Codex / Claude Code 分组里选模型即可；会话、工具卡、思考与停止都按 DSH 常规工作。可见模型、CLI 路径、审批与沙箱在「设置 → 插件」的「Codex 后端」「Claude Code 后端」卡片里配置。请求发往 CLI 自身配置的服务商；停用插件会移除这些模型分组和对应工具卡。",
-    "detail": "docs/DETAIL.zh.md"
+    "description": "把本地智能体 CLI（Codex、Claude Code、Antigravity）接成 DSH 的标准模型 provider。在模型选择器对应分组里选模型即可；会话、工具卡、思考与停止都按 DSH 常规工作。每个后端的可见模型、CLI 路径，Codex 的审批/沙箱，Antigravity 的 Gemini 端点与 API Key，都在「设置 → 插件」的「Codex 后端」「Claude Code 后端」「Antigravity 后端」卡片里配置。请求发往 CLI 自身配置的服务商；停用插件会移除这些模型分组和对应工具卡。"
   }
 }

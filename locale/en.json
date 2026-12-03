@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Harness transfer",
-    "description": "Turns a local agent CLI (Codex, Claude Code) into a standard DSH model provider. Pick a model from the Codex or Claude Code group in the model picker; sessions, tool cards, reasoning and stop work as usual. Visible models, the CLI binary, approval and sandbox are configured on the Codex backend / Claude Code backend cards under Settings → Plugins. Requests go to the CLI's own configured provider; disabling the plugin removes those model groups and its tool cards.",
-    "detail": "docs/DETAIL.md"
+    "description": "Turns a local agent CLI (Codex, Claude Code, Antigravity) into a standard DSH model provider. Pick a model from the matching group in the model picker; sessions, tool cards, reasoning and stop work as usual. Per-backend settings — visible models, CLI path, approval/sandbox for Codex, the Gemini endpoint and API key for Antigravity — live in Settings → Plugins under the Codex backend, Claude Code backend and Antigravity backend cards. Requests go to the CLI's own configured provider; disabling the plugin removes those model groups and its tool cards."
   }
 }

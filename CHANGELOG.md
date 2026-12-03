@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.4 — 2026-12-03
+
+### Added
+
+- Antigravity settings card: the plugin settings page now renders an `Antigravity 后端` section with the Gemini endpoint (`GOOGLE_GEMINI_BASE_URL`), Gemini API key (`GEMINI_API_KEY`), the optional egress proxy, and the `agy` binary path. Locale metadata mentions all three backends.
+
 ## 0.3.3 — 2026-12-03
 
 ### Changed
