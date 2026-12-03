@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 — 2026-12-03
+
+### Added
+
+- Antigravity settings now expose approval policy and sandbox mode: `never` passes `--dangerously-skip-permissions`, and anything other than full access passes `--sandbox` to `agy`.
+
 ## 0.3.4 — 2026-12-03
 
 ### Added

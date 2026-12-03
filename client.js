@@ -329,7 +329,7 @@ window.__ModuleLoader__.load({
           ]),
           h('div', { key: 'h', style: hint }, meta.permissionHint),
         ]),
-        backend === 'antigravity' ? null : h('div', { key: 'sandbox', style: row }, [
+        h('div', { key: 'sandbox', style: row }, [
           h('label', { key: 'l', style: label }, '沙箱模式'),
           h('select', { key: 'i', style: control, value: values.sandboxMode, onChange: set('sandboxMode') }, [
             h('option', { key: 'a', value: 'read-only' }, 'read-only（只读）'),
