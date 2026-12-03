@@ -15,7 +15,7 @@ import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createDshAdapter, detectDshVersion, dshCapabilities } from './lib/dsh-adapter.mjs'
 import { claudeCodeBackend, makeClaudeTools } from './lib/backends/claude-code.mjs'
-import { antigravityBackend } from './lib/backends/antigravity.mjs'
+import { antigravityBackend, makeAntigravityTools } from './lib/backends/antigravity.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
 import { homeDir, traceFile } from './lib/platform.mjs'
 
@@ -98,11 +98,14 @@ function resolveSettings(backendId, config, file) {
       ? file.sandboxMode
       : fromConfig('sandboxMode', 'workspace-write'),
     claudeBin: typeof file.claudeBin === 'string' ? file.claudeBin : fromConfig('claudeBin', ''),
+    antigravityBin: typeof file.antigravityBin === 'string' ? file.antigravityBin : fromConfig('antigravityBin', ''),
+    antigravityProxy: typeof file.antigravityProxy === 'string' ? file.antigravityProxy : fromConfig('antigravityProxy', ''),
   }
 }
 
 export function apply(ctx, config) {
-  const backendId = config?.backend === 'claude-code' ? 'claude-code' : 'codex'
+  const requestedBackend = typeof config?.backend === 'string' ? config.backend : 'codex'
+  const backendId = ['codex', 'claude-code', 'antigravity'].includes(requestedBackend) ? requestedBackend : 'codex'
   let currentSettings = resolveSettings(backendId, config, readFileSettings(backendId))
   trace(`apply() backend=${backendId} dsh=${detectDshVersion() ?? 'unknown'}`)
 
@@ -114,7 +117,11 @@ export function apply(ctx, config) {
   let backend
   let provider
   let tools
-  if (backendId === 'claude-code') {
+  if (backendId === 'antigravity') {
+    backend = antigravityBackend
+    provider = 'antigravity'
+    tools = makeAntigravityTools()
+  } else if (backendId === 'claude-code') {
     backend = claudeCodeBackend
     provider = 'claude-code'
     tools = makeClaudeTools()

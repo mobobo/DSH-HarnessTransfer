@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — 2026-12-03
+
+### Fixed
+
+- Antigravity mount no longer collides with the Claude Code instance: its shadow tool is `agy_tool` instead of `cli_tool`.
+- Antigravity is selectable through the per-backend settings architecture (`backendId` routing) and receives `antigravityBin` / `antigravityProxy` from the per-backend settings slice.
+
 ## 0.3.0 — 2026-12-03
 
 ### Added
