@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 — 2026-12-03
+
+### Changed
+
+- Antigravity models are grouped by base model with a reasoning ladder: `agy models` reports `gemini-4-neon-low|medium|high|xhigh`, but the model picker now shows one `gemini-4-neon` entry whose effort selector maps back to those suffixed ids. The catalog is cached for 60 s so `listModels` and `stream` agree.
+
 ## 0.3.2 — 2026-12-03
 
 ### Added
