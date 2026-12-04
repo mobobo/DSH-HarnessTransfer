@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.9 — 2026-12-05
+
+### Fixed
+
+- The "no output" watchdog no longer kills long thinking turns: any CLI event (including `init`) counts as activity, the window is 120 s, and the turn's real error is surfaced instead of a generic "Antigravity CLI 没有返回内容". A novel-rewrite turn that needed ~2 minutes before its first token used to be aborted at 90 s.
+
 ## 0.4.8 — 2026-12-05
 
 ### Fixed
