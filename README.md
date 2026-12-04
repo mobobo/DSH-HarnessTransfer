@@ -140,10 +140,15 @@ DSH step
 ### Antigravity
 
 - Runs `agy -p <prompt> --output-format stream-json` per step; parses `init` / `step_update` / `result` NDJSON;
-- Resumes with `--conversation <conversation_id>` and maps `--effort` to the reasoning effort;
-- Tool steps (`step_update.step_type=tool`, `tool_info{name, parameters, output}`) render through the shared `cli_tool` card;
-- Models come from `agy models`; requires the CLI to be signed in and the account to be eligible for Antigravity;
-- If Google is not directly reachable, set `antigravityProxy` (e.g. `http://127.0.0.1:18080`) so `agy` egresses through it.
+- Resumes with `--conversation <conversation_id>`;
+- Tool steps (`step_update.step_type=tool`, `tool_info{name, parameters, output}`) render through the `agy_tool` card;
+- Two auth modes:
+  - **Google 登录**（默认）：`~/.gemini/antigravity-cli/settings.json` 不设 `modelProvider`，用 `agy` 自己的账号，需要账号有 Antigravity 资格；
+  - **Gemini API key**：`settings.json` 写 `{"modelProvider":"gemini"}`，插件把 `antigravityGeminiKey` → `GEMINI_API_KEY`、`antigravityGeminiBaseUrl` → `GOOGLE_GEMINI_BASE_URL` 注入子进程。端点可以是任何 **Gemini 协议兼容** 中转（例如 momo 的 `https://momoapi.asia`），这条不依赖 Google 登录，也没有账号资格问题；
+- 模型：`agy models` 会把同一模型的思考档拆成 `xxx-low/medium/high/xhigh`；插件按基础名聚合为一个模型，`reasoning.efforts` 暴露档位，选档时映射回带后缀的 id；
+- 权限：`approvalPolicy: never` → `--dangerously-skip-permissions`；`sandboxMode` 非 `danger-full-access` → `--sandbox`；
+- 子进程：结束即 SIGTERM 清理、10 分钟硬超时、**90 秒无任何输出**则直接报错（上游/中转无响应时不会静默挂住）；
+- 若 Google（或自定义端点）需要经代理才能访问，设置 `antigravityProxy`（如 `http://127.0.0.1:18080`）让 `agy` 走该出口。
 
 ### Claude Code
 

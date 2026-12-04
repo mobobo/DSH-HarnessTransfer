@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.3 — 2026-12-05
+
+### Docs
+
+- README's Antigravity section now reflects the actual implementation: two auth modes (Google sign-in or Gemini API key with a compatible relay via `antigravityGeminiKey` / `antigravityGeminiBaseUrl`), base-model grouping with `reasoning.efforts`, `agy_tool` cards, approval/sandbox flag mapping, process cleanup and the 90-second no-output watchdog.
+- `cordis.patch.yml` declares the two Gemini endpoint defaults as well.
+
 ## 0.4.2 — 2026-12-04
 
 ### Fixed
