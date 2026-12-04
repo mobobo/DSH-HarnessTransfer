@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.8 — 2026-12-05
+
+### Fixed
+
+- Antigravity models now carry `context.contextWindow` and `inputModalities`: a DSH that reads model context for compaction drops models without it, which kept the Antigravity group out of the picker even though `listModels` returned them.
+- The persisted catalog is rebuilt through `groupCatalog` on load, so metadata changes apply immediately instead of serving stale cached entries.
+
 ## 0.4.7 — 2026-12-05
 
 ### Fixed
