@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.7 — 2026-12-05
+
+### Fixed
+
+- Antigravity model catalog is now cache-first: the catalog is persisted to `~/.dsh/storages/antigravity-models.json`, warmed on mount and refreshed in the background. `listModels` answers in milliseconds instead of blocking on `agy models` (2–4 s cold), which made DSH's model-directory build drop the provider so its models never showed up in the picker.
+- Every `listModels` call is traced with provider id, model count and duration (`codex-llm-trace.log`), making provider-registration problems observable.
+
 ## 0.4.6 — 2026-12-05
 
 ### Added

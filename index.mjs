@@ -147,10 +147,13 @@ export function apply(ctx, config) {
   registerMount(descriptor)
   ctx.effect(() => () => unregisterMount(descriptor.id), 'dsh-codex-llm: registry entry')
 
+  try { backend.warm?.(currentSettings) } catch { /* warming is best-effort */ }
   const adapter = createDshAdapter({ provider, backend, ctx, settings: currentSettings })
   const baseListModels = adapter.listModels.bind(adapter)
   adapter.listModels = async (providerId) => {
+    const started = Date.now()
     const models = await baseListModels(providerId)
+    trace(`listModels provider=${providerId} -> ${models.length} in ${Date.now() - started}ms`)
     const allow = modelAllowList()
     if (allow.length === 0) return models
     const missing = allow.filter((id) => !models.some((entry) => entry.id === id))
