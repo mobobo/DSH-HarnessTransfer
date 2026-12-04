@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.6 — 2026-12-05
+
+### Added
+
+- `antigravityAddDirs` (antigravity): semicolon-separated extra folders, passed to `agy` as `--add-dir`. Together with the session workspace (now the CLI cwd) this is how a project's outline/settings folders reach the model.
+- Config schema now declares `antigravityGeminiKey`, `antigravityGeminiBaseUrl` and `antigravityAddDirs` so they can be set from the profile instead of only the settings file.
+
+### Docs
+
+- README explains how context folders are provided (session workspace + `antigravityAddDirs`).
+
 ## 0.4.5 — 2026-12-05
 
 ### Fixed

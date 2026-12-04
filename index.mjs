@@ -42,10 +42,13 @@ export const Config = z.object({
   claudeBin: z.string().default('').description('claude 可执行文件路径；留空按 PATH 查找（claude-code 后端）'),
   antigravityBin: z.string().default('').description('agy 可执行文件路径；留空按 PATH 查找（antigravity 后端）'),
   antigravityProxy: z.string().default('').description('agy 出站代理（如 http://127.0.0.1:18080）；留空直连（antigravity 后端）'),
+  antigravityGeminiKey: z.string().default('').description('Gemini API Key；映射 GEMINI_API_KEY（antigravity 后端，配合 modelProvider=gemini）'),
+  antigravityGeminiBaseUrl: z.string().default('').description('Gemini 端点；映射 GOOGLE_GEMINI_BASE_URL（antigravity 后端，可指向 Gemini 兼容中转）'),
+  antigravityAddDirs: z.string().default('').description('附加上下文目录，; 分隔；映射 agy --add-dir（antigravity 后端）'),
 })
 
 const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')
-const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl']
+const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl', 'antigravityAddDirs']
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -106,6 +109,7 @@ function resolveSettings(backendId, config, file) {
     antigravityProxy: typeof file.antigravityProxy === 'string' ? file.antigravityProxy : fromConfig('antigravityProxy', ''),
     antigravityGeminiKey: typeof file.antigravityGeminiKey === 'string' ? file.antigravityGeminiKey : fromConfig('antigravityGeminiKey', ''),
     antigravityGeminiBaseUrl: typeof file.antigravityGeminiBaseUrl === 'string' ? file.antigravityGeminiBaseUrl : fromConfig('antigravityGeminiBaseUrl', ''),
+    antigravityAddDirs: typeof file.antigravityAddDirs === 'string' ? file.antigravityAddDirs : fromConfig('antigravityAddDirs', ''),
   }
 }
 
