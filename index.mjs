@@ -15,7 +15,7 @@ import { appendFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createDshAdapter, detectDshVersion, dshCapabilities } from './lib/dsh-adapter.mjs'
 import { claudeCodeBackend, makeClaudeTools } from './lib/backends/claude-code.mjs'
-import { antigravityBackend, makeAntigravityTools } from './lib/backends/antigravity.mjs'
+import { createAntigravityBackend, makeAntigravityTools } from './lib/backends/antigravity.mjs'
 import { descriptor as codexDescriptor } from './lib/backends/codex.mjs'
 import { descriptor as claudeDescriptor } from './lib/backends/claude-code.mjs'
 import { descriptor as antigravityDescriptor } from './lib/backends/antigravity.mjs'
@@ -124,7 +124,7 @@ export function apply(ctx, config) {
   let provider
   let tools
   if (backendId === 'antigravity') {
-    backend = antigravityBackend
+    backend = createAntigravityBackend({ ctx })
     provider = 'antigravity'
     tools = makeAntigravityTools()
   } else if (backendId === 'claude-code') {

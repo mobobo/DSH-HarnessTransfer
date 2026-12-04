@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.5 — 2026-12-05
+
+### Fixed
+
+- Antigravity prompt selection: the backend used to pick the last user-role message that was not a known notice, so `agent-instructions` (AGENTS.md) or other injected context could be sent as the prompt and the model answered "I have no task instructions". It now prefers the real `user`/`user-question-reply` message and only falls back to unknown kinds when no real prompt exists.
+- Antigravity now spawns `agy` in the session workspace (`ctx.sessions.get(sessionId).header.cwd`), so file-reading and shell tools operate on the project instead of the DSH process directory.
+
 ## 0.4.4 — 2026-12-05
 
 ### Docs
