@@ -12,21 +12,93 @@
 
 ---
 
+## 快速开始
+
+1. 在 profile 里以本地链接装上插件（`pnpm install` 后重启 DSH）；
+2. 在 profile 的 patch 里挂一行后端（`backend: codex | claude-code | antigravity`）；
+3. 打开 **设置 → 插件**，在对应后端的页里勾模型、填路径/端点/key；
+4. 会话模型选择器里选模型即可。
+
+安装方式见下方「安装」，完整配置见「配置」。
+
+> 下方「安装 / 配置 / 后端实现 / 版本适配 / 工具映射 / 设置界面 / 新增后端」都收在可折叠框里，点标题展开。
+
 ## 目录
 
-- [为什么需要它](#为什么需要它)
-- [三层架构](#三层架构)
-- [功能一览](#功能一览)
+- [快速开始](#快速开始)
 - [安装](#安装)
 - [配置](#配置)
-- [后端](#后端)
+- [为什么需要它](#为什么需要它)
+- [三层架构与数据流](#三层架构与数据流)
+- [功能一览](#功能一览)
+- [后端实现细节](#后端实现细节codex--claude-code--antigravity)
 - [DSH 版本适配层](#dsh-版本适配层)
-- [工具事件映射](#工具事件映射)
-- [字段级兼容](#字段级兼容)
+- [工具事件映射与字段级兼容](#工具事件映射与字段级兼容)
 - [设置界面](#设置界面)
 - [新增一个后端](#新增一个后端)
 - [已知限制](#已知限制)
 - [许可证](#许可证)
+
+<details>
+<summary><b>安装（profile 写法 / Windows 说明）</b></summary>
+
+## 安装
+
+以本地链接方式装进一个 DSH profile（示例：`~/.dsh/profiles/web/package.json`）：
+
+```jsonc
+{
+  "dependencies": {
+    "dsh-codex-llm": "link:/path/to/DSH-HarnessTransfer"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-codex-llm"]
+    }
+  }
+}
+```
+
+然后在 profile 目录执行依赖安装（`pnpm install`），重启 DSH，刷新 Web 页面。
+
+> 包名保持 `dsh-codex-llm`（DSH bundle 入口名），仓库名为 **DSH-HarnessTransfer**。
+
+</details>
+
+<details>
+<summary><b>配置（config 全表 / 优先级 / Windows 路径）</b></summary>
+
+## 配置
+
+插件条目 config：
+
+```yaml
+- id: dsh-codex-llm
+  config:
+    backend: codex                # codex | claude-code
+    models: ''                    # 逗号分隔的可见模型；留空 = 后端目录全部
+    codexBin: ''                  # codex 路径；留空 = DSH_CODEX_BIN → 插件 bin → PATH
+    claudeBin: ''                 # claude 路径；留空 = PATH
+    approvalPolicy: never         # codex：never | on-request | untrusted
+    sandboxMode: workspace-write  # codex：read-only | workspace-write | danger-full-access
+```
+
+| 设置 | 说明 |
+|---|---|
+| `backend` | 选择后端；切换后需重启插件（接口返回 `restartRequired: true`） |
+| `models` | 只显示这些模型；留空显示后端报告的全部模型 |
+| `codexBin` / `claudeBin` | 钉住 CLI 版本时填绝对路径 |
+| `approvalPolicy` | Codex 审批策略；`on-request` 的请求目前由适配器自动拒绝 |
+| `sandboxMode` | Codex 沙箱范围；Claude Code 侧映射为权限模式（见[后端](#claude-code)） |
+
+**优先级**：`~/.dsh/storages/codex-llm-settings.json`（设置页写入）覆盖上面的条目 config。
+
+**Windows 说明**：npm 安装的 CLI 是 `<name>.cmd` 垫片，`spawn()` 不能直接执行，插件会解析垫片取出真实的 `.exe`／`.js`（解析不了时退回 `cmd.exe /c`），所以 `codexBin` / `claudeBin` 留空也能自动找到。`HOME` 在 Windows 上未定义，插件统一用 `os.homedir()`（即 `USERPROFILE`）：设置文件落在 `%USERPROFILE%\.dsh\storages\codex-llm-settings.json`，trace 落在同目录的 `codex-llm-trace.log`（可用 `DSH_CODEX_LLM_TRACE` 覆盖）。
+
+</details>
+
+<details>
+<summary><b>为什么需要它</b></summary>
 
 ## 为什么需要它
 
@@ -37,6 +109,11 @@ DSH-HarnessTransfer 把 CLI 放在 **LLM 传输层**：DSH 仍然拥有会话与
 - 用 DSH 的界面、历史、模型选择器、停止/插队；
 - 用 Codex / Claude Code 的模型、沙箱和工具能力；
 - 换后端只是配置项，不牵动 DSH。
+
+</details>
+
+<details>
+<summary><b>三层架构与数据流</b></summary>
 
 ## 三层架构
 
@@ -67,6 +144,11 @@ DSH step
   → 工具结果回到 DSH → 继续下一 step
 ```
 
+</details>
+
+<details>
+<summary><b>功能一览</b></summary>
+
 ## 功能一览
 
 - **标准 DSH 会话**：普通对话、历史、模型选择器、工具卡。
@@ -79,53 +161,10 @@ DSH step
 - **思考等级**：模型元数据带 `supportedReasoningEfforts`，输入框可直接选 low/medium/high/xhigh 等档位，`turn/start` 透传 `effort`。
 - **辅助请求隔离**：会话标题生成等带 `purpose` 的请求走独立 ephemeral 线程，不会抢占主回合。
 
-## 安装
+</details>
 
-以本地链接方式装进一个 DSH profile（示例：`~/.dsh/profiles/web/package.json`）：
-
-```jsonc
-{
-  "dependencies": {
-    "dsh-codex-llm": "link:/path/to/DSH-HarnessTransfer"
-  },
-  "dsh": {
-    "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-codex-llm"]
-    }
-  }
-}
-```
-
-然后在 profile 目录执行依赖安装（`pnpm install`），重启 DSH，刷新 Web 页面。
-
-> 包名保持 `dsh-codex-llm`（DSH bundle 入口名），仓库名为 **DSH-HarnessTransfer**。
-
-## 配置
-
-插件条目 config：
-
-```yaml
-- id: dsh-codex-llm
-  config:
-    backend: codex                # codex | claude-code
-    models: ''                    # 逗号分隔的可见模型；留空 = 后端目录全部
-    codexBin: ''                  # codex 路径；留空 = DSH_CODEX_BIN → 插件 bin → PATH
-    claudeBin: ''                 # claude 路径；留空 = PATH
-    approvalPolicy: never         # codex：never | on-request | untrusted
-    sandboxMode: workspace-write  # codex：read-only | workspace-write | danger-full-access
-```
-
-| 设置 | 说明 |
-|---|---|
-| `backend` | 选择后端；切换后需重启插件（接口返回 `restartRequired: true`） |
-| `models` | 只显示这些模型；留空显示后端报告的全部模型 |
-| `codexBin` / `claudeBin` | 钉住 CLI 版本时填绝对路径 |
-| `approvalPolicy` | Codex 审批策略；`on-request` 的请求目前由适配器自动拒绝 |
-| `sandboxMode` | Codex 沙箱范围；Claude Code 侧映射为权限模式（见[后端](#claude-code)） |
-
-**优先级**：`~/.dsh/storages/codex-llm-settings.json`（设置页写入）覆盖上面的条目 config。
-
-**Windows 说明**：npm 安装的 CLI 是 `<name>.cmd` 垫片，`spawn()` 不能直接执行，插件会解析垫片取出真实的 `.exe`／`.js`（解析不了时退回 `cmd.exe /c`），所以 `codexBin` / `claudeBin` 留空也能自动找到。`HOME` 在 Windows 上未定义，插件统一用 `os.homedir()`（即 `USERPROFILE`）：设置文件落在 `%USERPROFILE%\.dsh\storages\codex-llm-settings.json`，trace 落在同目录的 `codex-llm-trace.log`（可用 `DSH_CODEX_LLM_TRACE` 覆盖）。
+<details>
+<summary><b>后端实现细节（Codex / Claude Code / Antigravity）</b></summary>
 
 ## 后端
 
@@ -162,6 +201,11 @@ DSH step
 - 图片：消息里有图片时改用 `--input-format stream-json`，把「文本 + base64 图片」作为一条 user 消息写进 stdin（位置参数 `-p` 无法表达图片）；
 - 权限跟随 `sandboxMode`：`danger-full-access` → `--dangerously-skip-permissions`，`workspace-write` → `--permission-mode acceptEdits`，`read-only` → `--permission-mode plan`。print 模式没有人能回答审批弹窗，不显式指定时 CLI 会把每次工具调用都记成「用户拒绝」，后端会退化成只能聊天。
 
+</details>
+
+<details>
+<summary><b>DSH 版本适配层</b></summary>
+
 ## DSH 版本适配层
 
 `lib/dsh-adapter.mjs` 只做“让后端产出适配当前 DSH”：
@@ -179,6 +223,11 @@ DSH step
   "dsh": { "version": "0.2.2-rc.5", "capabilities": { "reasoning": true, "context": true } },
   "table": [{ "area": "命令执行", "supported": ["command", "cmd"], "unsupported": ["argv"] }] }
 ```
+
+</details>
+
+<details>
+<summary><b>工具事件映射与字段级兼容</b></summary>
 
 ## 工具事件映射
 
@@ -209,6 +258,11 @@ DSH step
 
 设置页的「字段兼容」区块会列出每类的 `✓ 已兼容 / ✗ 尚未兼容`。
 
+</details>
+
+<details>
+<summary><b>设置界面（截图）</b></summary>
+
 ## 设置界面
 
 同一个插件可以挂两个实例（`backend: codex` 与 `backend: claude-code`），每个实例在 **插件** 里拥有自己的一页：
@@ -223,6 +277,11 @@ DSH step
 | 模型设置 | 兼容性 |
 |---|---|
 | ![模型设置](docs/settings-models.png) | ![兼容性](docs/settings-compat.png) |
+
+</details>
+
+<details>
+<summary><b>新增一个后端</b></summary>
 
 ## 新增一个后端
 
@@ -249,6 +308,8 @@ export const myBackend = {
 
 后端只产出 DSH 形状的事件；版本差异由中间层兜底，后端不 import DSH 内部模块。
 
+</details>
+
 ## 已知限制
 
 - **工具映射**覆盖上表列出的 Codex item；其他内部事件不渲染。
@@ -259,4 +320,4 @@ export const myBackend = {
 
 ## 许可证
 
-[MIT](LICENSE)
+[LICENSE](LICENSE)（MIT）

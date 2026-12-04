@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4 — 2026-12-05
+
+### Docs
+
+- README is now short at the top (quick start + TOC); install, config, backends, version adaptation, tool mapping, settings and "add a backend" live in collapsible `<details>` blocks.
+- Refreshed `docs/settings-models.png` and `docs/settings-compat.png` for the per-backend tabbed settings card.
+
 ## 0.4.3 — 2026-12-05
 
 ### Docs
