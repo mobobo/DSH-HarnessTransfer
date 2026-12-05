@@ -21,6 +21,7 @@ import { descriptor as claudeDescriptor } from './lib/backends/claude-code.mjs'
 import { descriptor as antigravityDescriptor } from './lib/backends/antigravity.mjs'
 import { registerMount, unregisterMount, listMounts, markRoutesRegistered, routesRegistered } from './lib/registry.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
+import { codexDirectBackend, descriptor as codexDirectDescriptor } from './lib/backends/codex-direct.mjs'
 import { homeDir, traceFile } from './lib/platform.mjs'
 
 const TRACE = traceFile()
@@ -32,7 +33,7 @@ export const name = 'dsh-codex-llm'
 export const inject = ['llm', 'tools', 'settings', 'connection', 'sessions']
 
 export const Config = z.object({
-  backend: z.union(['codex', 'claude-code', 'antigravity']).default('codex').description('后端：codex、claude-code 或 antigravity；换后端只需改这一项'),
+  backend: z.union(['codex', 'claude-code', 'antigravity', 'codex-direct']).default('codex').description('后端：codex、claude-code、antigravity 或 codex-direct（直连 Responses 旁路）；换后端只需改这一项'),
   models: z.string().default('').description('要显示的模型 id，逗号分隔；留空显示后端目录里的全部模型'),
   codexBin: z.string().default('').description('codex 可执行文件路径；留空按 DSH_CODEX_BIN → 插件 codex-bin → PATH（codex 后端）'),
   approvalPolicy: z.union(['never', 'on-request', 'untrusted']).default('never')
@@ -45,10 +46,12 @@ export const Config = z.object({
   antigravityGeminiKey: z.string().default('').description('Gemini API Key；映射 GEMINI_API_KEY（antigravity 后端，配合 modelProvider=gemini）'),
   antigravityGeminiBaseUrl: z.string().default('').description('Gemini 端点；映射 GOOGLE_GEMINI_BASE_URL（antigravity 后端，可指向 Gemini 兼容中转）'),
   antigravityAddDirs: z.string().default('').description('附加上下文目录，; 分隔；映射 agy --add-dir（antigravity 后端）'),
+  codexDirectBaseUrl: z.string().default('').description('codex-direct 的 Responses 端点（如 https://momoapi.asia/v1）'),
+  codexDirectApiKey: z.string().default('').description('codex-direct 的 API Key；留空读 MOMO_DSH_API_KEY'),
 })
 
 const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')
-const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl', 'antigravityAddDirs']
+const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl', 'antigravityAddDirs', 'codexDirectBaseUrl', 'codexDirectApiKey']
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -110,12 +113,14 @@ function resolveSettings(backendId, config, file) {
     antigravityGeminiKey: typeof file.antigravityGeminiKey === 'string' ? file.antigravityGeminiKey : fromConfig('antigravityGeminiKey', ''),
     antigravityGeminiBaseUrl: typeof file.antigravityGeminiBaseUrl === 'string' ? file.antigravityGeminiBaseUrl : fromConfig('antigravityGeminiBaseUrl', ''),
     antigravityAddDirs: typeof file.antigravityAddDirs === 'string' ? file.antigravityAddDirs : fromConfig('antigravityAddDirs', ''),
+    codexDirectBaseUrl: typeof file.codexDirectBaseUrl === 'string' ? file.codexDirectBaseUrl : fromConfig('codexDirectBaseUrl', ''),
+    codexDirectApiKey: typeof file.codexDirectApiKey === 'string' ? file.codexDirectApiKey : fromConfig('codexDirectApiKey', ''),
   }
 }
 
 export function apply(ctx, config) {
   const requestedBackend = typeof config?.backend === 'string' ? config.backend : 'codex'
-  const backendId = ['codex', 'claude-code', 'antigravity'].includes(requestedBackend) ? requestedBackend : 'codex'
+  const backendId = ['codex', 'claude-code', 'antigravity', 'codex-direct'].includes(requestedBackend) ? requestedBackend : 'codex'
   let currentSettings = resolveSettings(backendId, config, readFileSettings(backendId))
   trace(`apply() backend=${backendId} dsh=${detectDshVersion() ?? 'unknown'}`)
 
@@ -127,7 +132,11 @@ export function apply(ctx, config) {
   let backend
   let provider
   let tools
-  if (backendId === 'antigravity') {
+  if (backendId === 'codex-direct') {
+    backend = codexDirectBackend
+    provider = 'codex-direct'
+    tools = {}
+  } else if (backendId === 'antigravity') {
     backend = createAntigravityBackend({ ctx })
     provider = 'antigravity'
     tools = makeAntigravityTools()
@@ -141,9 +150,10 @@ export function apply(ctx, config) {
     tools = backend.tools
   }
 
-  const descriptor = backendId === 'antigravity' ? antigravityDescriptor
-    : backendId === 'claude-code' ? claudeDescriptor
-      : codexDescriptor
+  const descriptor = backendId === 'codex-direct' ? codexDirectDescriptor
+    : backendId === 'antigravity' ? antigravityDescriptor
+      : backendId === 'claude-code' ? claudeDescriptor
+        : codexDescriptor
   registerMount(descriptor)
   ctx.effect(() => () => unregisterMount(descriptor.id), 'dsh-codex-llm: registry entry')
 

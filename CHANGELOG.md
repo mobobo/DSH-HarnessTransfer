@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.11 — 2026-12-05
+
+### Added
+
+- `codex-direct` bypass backend: speaks the OpenAI Responses protocol directly with Codex-shaped requests (developer messages as input items, function tools, `prompt_cache_key`, `store: false`, `reasoning.effort`) instead of spawning the Codex CLI. Streams text/reasoning/function-call deltas and reports usage including cached tokens. Opt-in via `backend: codex-direct`; mount it as its own row.
+
+### Known limits
+
+- Tool execution through this bypass is unverified against momo: its Responses→Gemini translation emits function calls named `tool` with wrapped arguments (the Codex CLI hits the same upstream bug), and momo currently returns 404 for `gpt-6.2-*`. Text turns work.
+
 ## 0.4.10 — 2026-12-05
 
 ### Fixed
