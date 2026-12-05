@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — 2026-12-05
+
+### Added
+
+- `gemini-direct`: native Gemini API (`/v1beta/models/<id>:streamGenerateContent`) with `functionDeclarations`. Reassembles momo's fragmented `functionCall` parts (first part carries the name, later parts carry `{arguments: "<fragment>"}`) into one tool call. Verified end-to-end: DSH `bash` tool executed and returned its output.
+- `claude-direct`: Anthropic Messages API (`POST /v1/messages`, SSE) with prompt-cache breakpoints (`cache_control: ephemeral`) on system, tools and the latest user turn; streams text, thinking and tool_use deltas, reports cache read/write tokens. Untested against momo: its Claude models currently return 404.
+
+### Changed
+
+- Three families, three native protocols, CLI backends stay as opt-in fallbacks: OpenAI → `codex-direct` (Responses), Gemini → `gemini-direct`, Claude → `claude-direct`.
+
 ## 0.4.11 — 2026-12-05
 
 ### Added

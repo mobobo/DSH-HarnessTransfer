@@ -22,6 +22,8 @@ import { descriptor as antigravityDescriptor } from './lib/backends/antigravity.
 import { registerMount, unregisterMount, listMounts, markRoutesRegistered, routesRegistered } from './lib/registry.mjs'
 import { createCodexBackend } from './lib/backends/codex.mjs'
 import { codexDirectBackend, descriptor as codexDirectDescriptor } from './lib/backends/codex-direct.mjs'
+import { geminiDirectBackend, descriptor as geminiDirectDescriptor } from './lib/backends/gemini-direct.mjs'
+import { claudeDirectBackend, descriptor as claudeDirectDescriptor } from './lib/backends/claude-direct.mjs'
 import { homeDir, traceFile } from './lib/platform.mjs'
 
 const TRACE = traceFile()
@@ -33,7 +35,7 @@ export const name = 'dsh-codex-llm'
 export const inject = ['llm', 'tools', 'settings', 'connection', 'sessions']
 
 export const Config = z.object({
-  backend: z.union(['codex', 'claude-code', 'antigravity', 'codex-direct']).default('codex').description('后端：codex、claude-code、antigravity 或 codex-direct（直连 Responses 旁路）；换后端只需改这一项'),
+  backend: z.union(['codex', 'claude-code', 'antigravity', 'codex-direct', 'gemini-direct', 'claude-direct']).default('codex').description('后端：codex / claude-code / antigravity（CLI 模式）或 codex-direct / gemini-direct / claude-direct（原生协议直连）'),
   models: z.string().default('').description('要显示的模型 id，逗号分隔；留空显示后端目录里的全部模型'),
   codexBin: z.string().default('').description('codex 可执行文件路径；留空按 DSH_CODEX_BIN → 插件 codex-bin → PATH（codex 后端）'),
   approvalPolicy: z.union(['never', 'on-request', 'untrusted']).default('never')
@@ -48,10 +50,14 @@ export const Config = z.object({
   antigravityAddDirs: z.string().default('').description('附加上下文目录，; 分隔；映射 agy --add-dir（antigravity 后端）'),
   codexDirectBaseUrl: z.string().default('').description('codex-direct 的 Responses 端点（如 https://momoapi.asia/v1）'),
   codexDirectApiKey: z.string().default('').description('codex-direct 的 API Key；留空读 MOMO_DSH_API_KEY'),
+  geminiDirectBaseUrl: z.string().default('').description('gemini-direct 的端点（如 https://momoapi.asia）'),
+  geminiDirectApiKey: z.string().default('').description('gemini-direct 的 Gemini API Key；留空读 GEMINI_API_KEY'),
+  claudeDirectBaseUrl: z.string().default('').description('claude-direct 的端点（如 https://momoapi.asia）'),
+  claudeDirectApiKey: z.string().default('').description('claude-direct 的 Key；留空读 ANTHROPIC_AUTH_TOKEN'),
 })
 
 const SETTINGS_FILE = join(homeDir(), '.dsh', 'storages', 'codex-llm-settings.json')
-const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl', 'antigravityAddDirs', 'codexDirectBaseUrl', 'codexDirectApiKey']
+const SETTINGS_KEYS = ['backend', 'models', 'codexBin', 'approvalPolicy', 'sandboxMode', 'claudeBin', 'antigravityBin', 'antigravityProxy', 'antigravityGeminiKey', 'antigravityGeminiBaseUrl', 'antigravityAddDirs', 'codexDirectBaseUrl', 'codexDirectApiKey', 'geminiDirectBaseUrl', 'geminiDirectApiKey', 'claudeDirectBaseUrl', 'claudeDirectApiKey']
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -115,12 +121,16 @@ function resolveSettings(backendId, config, file) {
     antigravityAddDirs: typeof file.antigravityAddDirs === 'string' ? file.antigravityAddDirs : fromConfig('antigravityAddDirs', ''),
     codexDirectBaseUrl: typeof file.codexDirectBaseUrl === 'string' ? file.codexDirectBaseUrl : fromConfig('codexDirectBaseUrl', ''),
     codexDirectApiKey: typeof file.codexDirectApiKey === 'string' ? file.codexDirectApiKey : fromConfig('codexDirectApiKey', ''),
+    geminiDirectBaseUrl: typeof file.geminiDirectBaseUrl === 'string' ? file.geminiDirectBaseUrl : fromConfig('geminiDirectBaseUrl', ''),
+    geminiDirectApiKey: typeof file.geminiDirectApiKey === 'string' ? file.geminiDirectApiKey : fromConfig('geminiDirectApiKey', ''),
+    claudeDirectBaseUrl: typeof file.claudeDirectBaseUrl === 'string' ? file.claudeDirectBaseUrl : fromConfig('claudeDirectBaseUrl', ''),
+    claudeDirectApiKey: typeof file.claudeDirectApiKey === 'string' ? file.claudeDirectApiKey : fromConfig('claudeDirectApiKey', ''),
   }
 }
 
 export function apply(ctx, config) {
   const requestedBackend = typeof config?.backend === 'string' ? config.backend : 'codex'
-  const backendId = ['codex', 'claude-code', 'antigravity', 'codex-direct'].includes(requestedBackend) ? requestedBackend : 'codex'
+  const backendId = ['codex', 'claude-code', 'antigravity', 'codex-direct', 'gemini-direct', 'claude-direct'].includes(requestedBackend) ? requestedBackend : 'codex'
   let currentSettings = resolveSettings(backendId, config, readFileSettings(backendId))
   trace(`apply() backend=${backendId} dsh=${detectDshVersion() ?? 'unknown'}`)
 
@@ -135,6 +145,14 @@ export function apply(ctx, config) {
   if (backendId === 'codex-direct') {
     backend = codexDirectBackend
     provider = 'codex-direct'
+    tools = {}
+  } else if (backendId === 'gemini-direct') {
+    backend = geminiDirectBackend
+    provider = 'gemini-direct'
+    tools = {}
+  } else if (backendId === 'claude-direct') {
+    backend = claudeDirectBackend
+    provider = 'claude-direct'
     tools = {}
   } else if (backendId === 'antigravity') {
     backend = createAntigravityBackend({ ctx })
@@ -151,7 +169,9 @@ export function apply(ctx, config) {
   }
 
   const descriptor = backendId === 'codex-direct' ? codexDirectDescriptor
-    : backendId === 'antigravity' ? antigravityDescriptor
+    : backendId === 'gemini-direct' ? geminiDirectDescriptor
+      : backendId === 'claude-direct' ? claudeDirectDescriptor
+        : backendId === 'antigravity' ? antigravityDescriptor
       : backendId === 'claude-code' ? claudeDescriptor
         : codexDescriptor
   registerMount(descriptor)
