@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10 — 2026-12-05
+
+### Fixed
+
+- Every model now carries `context.contextWindow` (200k fallback when the CLI catalog omits it). DSH refuses a model switch with `MODEL_SWITCH_COMPACTION_FAILED` when compaction cannot read a context capacity, which hit provider-only Codex models such as `codex/gpt-6.2-sol`.
+
 ## 0.4.9 — 2026-12-05
 
 ### Fixed
