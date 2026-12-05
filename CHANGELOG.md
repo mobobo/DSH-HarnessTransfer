@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.1 — 2026-12-05
+
+### Changed
+
+- `claude-direct` 现在按 **Claude Code CLI 2.1.335 的真实抓包**对齐，不再只照 API 文档写：`POST /v1/messages?beta=true`、`authorization: Bearer`、完整 `anthropic-beta` 列表、`max_tokens 128000`、`thinking {type:adaptive,display:omitted}`、`output_config.effort`、`context_management.clear_thinking`、`metadata.user_id`（device_id/account_uuid/session_id）。
+- 缓存断点布局改成与 CLI 一致：稳定 system 块都打 `cache_control: ephemeral`，**取消** per-tool 断点（system 断点已覆盖 tools+system 前缀），最新用户轮末块一个断点。
+- 新增设置项 `claudeDirectThinking`（adaptive/off）与 `claudeDirectEffort`（low/medium/high），默认值等于 CLI。
+- usage 现在额外上报 `cacheWriteTokens`（`cache_creation_input_tokens`）。
+
+### Added
+
+- `docs/PROTOCOL-claude.md`：抓包方法、CLI 请求形状逐项对照、有意保留的差异、三层验证方式。
+- 解析器验证：本地 mock SSE 回放 thinking/text/tool_use/usage，确认 `input_json_delta` 两段拼装、cache 读/写 token、`finish{tool-calls}` 均正确。
+
 ## 0.5.0 — 2026-12-05
 
 ### Added

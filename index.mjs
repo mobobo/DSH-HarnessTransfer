@@ -101,9 +101,18 @@ function writeFileSettings(backendId, patch) {
   return backends[backendId]
 }
 
+const DESCRIPTORS = new Map([
+  ['codex', codexDescriptor],
+  ['claude-code', claudeDescriptor],
+  ['antigravity', antigravityDescriptor],
+  ['codex-direct', codexDirectDescriptor],
+  ['gemini-direct', geminiDirectDescriptor],
+  ['claude-direct', claudeDirectDescriptor],
+])
+
 function resolveSettings(backendId, config, file) {
   const fromConfig = (key, fallback) => (typeof config?.[key] === 'string' ? config[key] : fallback)
-  return {
+  const settings = {
     backend: backendId,
     models: typeof file.models === 'string' ? file.models : fromConfig('models', ''),
     codexBin: typeof file.codexBin === 'string' ? file.codexBin : fromConfig('codexBin', ''),
@@ -126,6 +135,14 @@ function resolveSettings(backendId, config, file) {
     claudeDirectBaseUrl: typeof file.claudeDirectBaseUrl === 'string' ? file.claudeDirectBaseUrl : fromConfig('claudeDirectBaseUrl', ''),
     claudeDirectApiKey: typeof file.claudeDirectApiKey === 'string' ? file.claudeDirectApiKey : fromConfig('claudeDirectApiKey', ''),
   }
+  // Descriptor-declared fields (selects, extra endpoints, …) are merged in
+  // generically so adding a field to a backend does not need an edit here.
+  for (const field of DESCRIPTORS.get(backendId)?.fields ?? []) {
+    const key = field?.key
+    if (typeof key !== 'string' || key in settings) continue
+    settings[key] = typeof file[key] === 'string' ? file[key] : fromConfig(key, typeof field.default === 'string' ? field.default : '')
+  }
+  return settings
 }
 
 export function apply(ctx, config) {
