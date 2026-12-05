@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.3 — 2026-12-05
+
+### Fixed
+
+- 三个直连后端都忽略了 `GenerateOptions.system`（DSH 的一次性调用方——标题生成这类——走这个槽位，agent loop 走的是 messages 里的 system 消息）。现在 `claude-direct` 把它塞进顶层 `system`，`gemini-direct` 并进 `systemInstruction`，`codex-direct` 前置一条 developer item。
+
+### Verified
+
+- 真实 Claude Pro 分组（0.75x）跑通两轮工具循环：turn 1 出 `bash {"command":"echo hello-claude-loop"}` → 本地执行 → turn 2 正确回答。
+- prompt cache 在中转上有效（前缀 6975 tokens）：冷启动写 6975，第二、三轮读 **6138** + 写 837，命中率约 88%。
+
 ## 0.5.2 — 2026-12-05
 
 ### Fixed
