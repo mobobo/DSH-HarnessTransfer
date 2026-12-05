@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.2 — 2026-12-05
+
+### Fixed
+
+- 设置页保存后不生效：`createDshAdapter` 之前把 settings 快照按值捕获，`index.mjs` 保存时换成新对象，adapter 仍拿旧对象。现在 adapter 接收 getter（`settings: () => currentSettings`），改完设置**下一回合即生效**，不用重启 DSH。
+- `resolveSettings` 泛化：descriptor 里声明的字段（含新增的 `claudeDirectThinking` / `claudeDirectEffort`）自动合并，不再需要手改白名单。
+
+### Changed
+
+- momo 三把 key 按分组分开用（之前三个后端共用 Gemini 分组的那把，导致 Claude/GPT 全部 `model_not_found`）：`claude-direct` → Claude Pro 分组（0.75x），`codex-direct` → OpenAI 分组，`gemini-direct` → Gemini 分组（0.6x）。
+- 默认模型列表按各分组实际可用的 id 更新：OpenAI `gpt-6.2-sol,gpt-6.2-astra,gpt-6.1-terra`（`gpt-6.2-terra` 该分组没有），Claude `claude-opus-5-5,claude-sonnet-5-5,claude-fable-5-2,claude-haiku-5-5`。
+
 ## 0.5.1 — 2026-12-05
 
 ### Changed

@@ -195,7 +195,7 @@ export function apply(ctx, config) {
   ctx.effect(() => () => unregisterMount(descriptor.id), 'dsh-codex-llm: registry entry')
 
   try { backend.warm?.(currentSettings) } catch { /* warming is best-effort */ }
-  const adapter = createDshAdapter({ provider, backend, ctx, settings: currentSettings })
+  const adapter = createDshAdapter({ provider, backend, ctx, settings: () => currentSettings })
   const baseListModels = adapter.listModels.bind(adapter)
   adapter.listModels = async (providerId) => {
     const started = Date.now()
