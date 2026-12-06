@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.4 — 2026-12-06
+
+### Fixed
+
+- 三家直连的模型目录都不声明 `reasoning`（DSH 的「思考强度」选择器只认这个字段），所以模型菜单里一直没有强度选项。现在 `codex-direct` / `gemini-direct` / `claude-direct` 都返回
+  `reasoning: { efforts: [low, medium, high], defaultEffort: 'medium' }`，DSH 会在模型菜单里显示强度档位，并把选中的 `reasoningEffort` 透传给各家的原生字段：
+  - `codex-direct` → `body.reasoning.effort`
+  - `claude-direct` → `body.output_config.effort`
+  - `gemini-direct` → `body.generationConfig.thinkingConfig.thinkingLevel`
+- 三档都实测过上游接受（OpenAI `/v1/responses` 与 Gemini `:streamGenerateContent` 均 200，Claude 之前已验证 `medium`）。
+
 ## 0.5.3 — 2026-12-05
 
 ### Fixed
