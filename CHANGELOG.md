@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.5 — 2026-12-06
+
+### Changed
+
+- 思考强度档位补齐到上游真实支持的全集（逐档实测）：
+  - `codex-direct`：`none, minimal, low, medium, high, xhigh, max`（7 档）
+  - `claude-direct`：`low, medium, high, xhigh, max`（5 档）
+  - `gemini-direct`：`low, medium, high, xhigh, max`（5 档）
+- `claude-direct` 的 `effortOf` 之前只放行 low/medium/high，选了 xhigh/max 会被静默降成 medium；现在按全集透传，`minimal` 仍降级为 `low`（Claude 没有 minimal）。
+
+### Known limits
+
+- `ultra` **不是任何一家支持的档位**：OpenAI `/v1/responses` 明确 400（支持 `none, minimal, low, medium, high, xhigh, max`），Claude `/v1/messages` 也 400（支持 `low, medium, high, xhigh, max`），Gemini 对 `ultra` 只回 503 无可用账号、而 `max`/`xhigh` 正常 200。最高档统一是 `max`。
+
 ## 0.5.4 — 2026-12-06
 
 ### Fixed
