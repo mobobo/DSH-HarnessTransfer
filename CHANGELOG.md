@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.6 — 2026-12-09
+
+### Added
+
+- `docs/AGY-momo.md`：让 Antigravity CLI（agy）只走 momoapi Gemini 中转的完整配置与使用文档——为什么不能用 Google 账号（token 过期 + 账号 ineligible + 直连 Google 后端超时）、三步配置、模型名与 `--effort` 强度、工具执行、结构化输出、DSH 侧两条路线、验证清单与排错表。
+- `scripts/agy-momo.sh`：包装脚本，自动加载 `keys.env`、校验 `GEMINI_API_KEY`、并在 `settings.json` 被重置时写回 `{"modelProvider":"gemini"}`，然后 `exec agy "$@"`。
+
 ## 0.5.5 — 2026-12-06
 
 ### Changed
