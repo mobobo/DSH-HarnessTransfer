@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.7 — 2026-12-10
+
+### Added
+
+- `docs/CODEX-direct.md`：codex-direct 的完整方案文档——与 Codex CLI 0.169.0 的抓包对照、字段/事件映射、缓存与成本、思考档位、配置、复测步骤、排错表、已知限制。
+- `scripts/cap-proxy.py`：可复用的抓包代理（记录 body+headers、流式转发上游），文档里的复测流程直接引用它。
+
+### Changed
+
+- `codex-direct` 的请求补上 Codex CLI 一直在发的两个字段：`reasoning.summary: "auto"`（思考摘要以 `reasoning-delta` 流回 DSH，实测可见）与 `include: ["reasoning.encrypted_content"]`（`store:false` 下保持思考链路可续）。
+
 ## 0.5.6 — 2026-12-09
 
 ### Added
