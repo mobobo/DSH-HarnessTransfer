@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.8 — 2026-12-12
+
+### Changed
+
+- 默认模型列表里的 `gpt-6.2-astra` 换成 `gpt-6.3-astra`（momo OpenAI 分组已上架，实测 2.8s 正常返回）；`docs/CODEX-direct.md` 的示例同步更新。
+
 ## 0.5.7 — 2026-12-10
 
 ### Added

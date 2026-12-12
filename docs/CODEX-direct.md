@@ -116,7 +116,7 @@
 - id: dsh-codex-llm
   config:
     backend: codex-direct
-    models: 'gpt-6.2-sol,gpt-6.2-astra,gpt-6.1-terra'
+    models: 'gpt-6.2-sol,gpt-6.3-astra,gpt-6.1-terra'
     codexDirectBaseUrl: 'https://momoapi.asia/v1'
 ```
 
@@ -128,7 +128,7 @@ momo 的 key 是**按分组**发的：OpenAI 分组（1.5x）、Claude Pro（0.7
 404 {"error":{"message":"Model \"gpt-6.2-sol\" is not supported by any configured account in this group","type":"model_not_found"}}
 ```
 
-`/v1/models` 也按分组返回：OpenAI 分组下能拿到 `gpt-6.2-sol`、`gpt-6.2-astra`、`gpt-6.1-terra` 等（**没有 `gpt-6.2-terra`**）。
+`/v1/models` 也按分组返回：OpenAI 分组下能拿到 `gpt-6.2-sol`、`gpt-6.3-astra`、`gpt-6.2-astra`、`gpt-6.1-terra` 等（**没有 `gpt-6.2-terra`**）。
 
 ---
 
@@ -181,7 +181,7 @@ import("/path/to/lib/backends/codex-direct.mjs").then(async ({codexDirectBackend
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `404 model_not_found ... in this group` | key 用错分组，或模型该分组没有 | 换 OpenAI 分组的 key；`gpt-6.2-terra` 不存在，用 `gpt-6.2-sol`/`gpt-6.2-astra`/`gpt-6.1-terra` |
+| `404 model_not_found ... in this group` | key 用错分组，或模型该分组没有 | 换 OpenAI 分组的 key；`gpt-6.2-terra` 不存在，用 `gpt-6.2-sol`/`gpt-6.3-astra`/`gpt-6.1-terra` |
 | `401` / `invalid_api_key` | key 为空或过期 | 设置项或 `MOMO_DSH_API_KEY` |
 | 工具调用报 `unknown tool "tool"` | 走的是 chat-completions 兼容层而不是原生 `/responses` | 确认 `codexDirectBaseUrl` 指向支持 Responses 的 `/v1` |
 | 思考区一直空白 | 上游没返回 reasoning summary | 确认请求里带了 `reasoning.summary: "auto"`（本实现已带） |
